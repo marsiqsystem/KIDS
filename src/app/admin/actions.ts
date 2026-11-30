@@ -438,6 +438,26 @@ export async function newClass(_prev: State, formData: FormData): Promise<State>
   );
   if (!startsAt) return { message: "Enter a date and a time.", field: "date" };
 
+  // Said back in words because the date box follows the computer's own format:
+  // on a machine set to US style, 01/12/2026 is 12 January, not 1 December. On
+  // 23 Nov 2026 three classes meant for December were saved in January–June
+  // 2026 that way, already in the past, so no student ever saw them.
+  const inWords = startsAt.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  if (startsAt.getTime() < Date.now() - 60 * 60 * 1000) {
+    return {
+      message: `That is ${inWords}, which has already passed. Check the date: this computer may read day and month the other way round.`,
+      field: "date",
+    };
+  }
+
   const minutes = Number(formData.get("minutes") ?? 90);
   if (!Number.isFinite(minutes) || minutes < 5 || minutes > 600) {
     return { message: "A class runs between 5 and 600 minutes.", field: "minutes" };
@@ -453,7 +473,7 @@ export async function newClass(_prev: State, formData: FormData): Promise<State>
   });
 
   refresh();
-  return done(`“${title}” scheduled.`);
+  return done(`“${title}” scheduled for ${inWords}.`);
 }
 
 /**

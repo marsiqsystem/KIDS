@@ -156,7 +156,9 @@ export default function JitsiRoom({
           SHOW_CHROME_EXTENSION_BANNER: false,
           TOOLBAR_BUTTONS: moderator
             ? [
-                "microphone", "camera", "desktop", "chat", "raisehand",
+                // toggle-camera: front/back flip on a phone, so a teacher can
+                // show a notebook or the board. Jitsi shows it on mobile only.
+                "microphone", "camera", "toggle-camera", "desktop", "chat", "raisehand",
                 "participants-pane", "tileview", "settings", "mute-everyone",
                 "mute-video-everyone", "security", "hangup",
               ]

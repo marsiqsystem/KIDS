@@ -138,11 +138,27 @@ export function mintToken(room: string, who: TokenSubject, minutes = 180): strin
       },
       // Recording and streaming stay with the teacher, whose room starts the
       // recorder by itself (JitsiRoom `record`). A student is never offered it.
+      //
+      // ⚠️ Jitsi reads a feature that is MISSING from this list as allowed for
+      // screen sharing, and the toolbar we give a student is only a suggestion:
+      // a student on a laptop can open the room in plain Jitsi with their own
+      // token and get every button. The av moderation the teacher's room
+      // switches on holds audio and video only — screen sharing is a third,
+      // separate moderation the iframe API cannot reach. Found 30 Nov 2026.
+      // These flags are signed, so a student cannot change them.
       features: {
         recording: who.moderator,
         livestreaming: who.moderator,
         transcription: false,
         "outbound-call": false,
+        "screen-sharing": who.moderator,
+        // A YouTube video played to the whole class.
+        "share-video": who.moderator,
+        // The server refuses these when the token lists features and leaves
+        // them out, which would take them from the teacher too.
+        "create-polls": who.moderator,
+        "file-upload": who.moderator,
+        "send-groupchat": true,
       },
     },
   };

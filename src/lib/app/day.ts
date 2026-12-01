@@ -229,7 +229,9 @@ export async function dayFor(student: Student, now: Date = new Date()): Promise<
         join admin_batch_members m
           on m.batch_id = c.batch_id and m.uid = ${student.uid} and m.removed_at is null
        where (c.starts_at at time zone 'Asia/Kolkata')::date = ${date}::date
-       order by c.starts_at
+       -- A day can hold two classes (1 Dec: a 6:14 test, then the 6:30
+       -- inauguration). One that is over or called off must not hide the next.
+       order by (c.ended_at is not null or c.cancelled_at is not null), c.starts_at
        limit 1
     `,
   ])) as [BlockRow[], MarkRow[], ClassRow[]];

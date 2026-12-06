@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,6 +13,8 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { ChevronRight, Eye, EyeOff, Hourglass, IdCard, KeyRound, Search, Smartphone, Trash2, UserPlus } from "lucide-react-native";
 import DoorHero from "@/components/DoorHero";
+import CardScan from "@/components/CardScan";
+import { step } from "@/lib/doorlog";
 import { useKeepAlive } from "@/lib/api";
 import { useDoorWatch } from "@/lib/door";
 import { useSession, type SignInResult } from "@/lib/session";
@@ -43,15 +45,18 @@ export default function SignIn() {
   const grouped = digits.replace(/(\d{3})(?=\d)/g, "$1 ");
   const { door, opening } = useDoorWatch();
   const withId = digits.length === 9 ? { id: digits } : {};
+  useEffect(() => step("signin.view", given ? "with_id" : null), [given]);
 
   async function submit() {
     setBusy(true);
     setRefusal(null);
     try {
       const r = await signIn(digits, password);
+      step("signin.submit", r.ok ? "ok" : `${r.field}${r.next ? `:${r.next.to}` : ""}`);
       if (!r.ok) setRefusal(r);
       // On success the layout swaps this screen for the app by itself.
     } catch {
+      step("signin.submit", "offline");
       setRefusal({ ok: false, field: "uid", message: "No connection. Check the internet and try again." });
     } finally {
       setBusy(false);
@@ -119,6 +124,13 @@ export default function SignIn() {
               accessibilityLabel="User ID"
             />
             <Text style={styles.hint}>The 9-digit number on your KIDS card.</Text>
+            <CardScan
+              screen="signin"
+              onUid={(u) => {
+                setUid(u);
+                setRefusal(null);
+              }}
+            />
           </View>
 
           <View style={styles.field}>

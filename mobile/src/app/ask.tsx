@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { CircleX, Hourglass, KeyRound, Mail } from "lucide-react-native";
@@ -6,6 +6,8 @@ import { Btn, Row } from "@/components/kit";
 import { DoorBar, Field, Notice, Refusal, grouped, st } from "@/components/doorKit";
 import { api } from "@/lib/api";
 import { useDoorWatch } from "@/lib/door";
+import { step } from "@/lib/doorlog";
+import CardScan from "@/components/CardScan";
 import { deviceId } from "@/lib/session";
 import { color } from "@/theme";
 
@@ -31,6 +33,8 @@ export default function Ask() {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ field: string; message: string } | null>(null);
   const digits = uid.replace(/\D/g, "").slice(0, 9);
+  const given = Boolean(params.id);
+  useEffect(() => step("ask.view", given ? "with_id" : null), [given]);
 
   async function send() {
     setBusy(true);
@@ -40,9 +44,11 @@ export default function Ask() {
         method: "POST",
         body: { uid: digits, name, father, guardianPhone: phone, day: params.day, month: params.month, year: params.year, deviceId: await deviceId() },
       });
+      step("ask.send", r.ok ? "ok" : (r.field ?? "refused"));
       if (r.ok) again();
       else setRefusal({ field: r.field ?? "uid", message: r.message ?? "That did not go through. Try again." });
     } catch {
+      step("ask.send", "offline");
       setRefusal({ field: "uid", message: "No connection. Check the internet and try again." });
     }
     setBusy(false);
@@ -76,6 +82,7 @@ export default function Ask() {
               <Text style={st.lead}>The KIDS office checks who you are and opens your account on this phone. Fill in what your school knows you by.</Text>
             )}
             <Field label="User ID" value={grouped(digits)} onChangeText={setUid} keyboardType="number-pad" placeholder="000 000 000" maxLength={11} hint="The 9-digit number on your KIDS card." bad={refusal?.field === "uid"} />
+            {digits.length !== 9 ? <CardScan screen="ask" onUid={setUid} /> : null}
             <Field label="Your name" value={name} onChangeText={setName} autoCapitalize="words" placeholder="Student's own name, not the school" bad={refusal?.field === "name"} />
             <Field label="Father's or guardian's name" value={father} onChangeText={setFather} autoCapitalize="words" bad={refusal?.field === "father"} />
             <Field label="Family mobile number" value={phone} onChangeText={(v) => setPhone(v.replace(/[^\d+ ]/g, ""))} keyboardType="phone-pad" placeholder="10 digits" bad={refusal?.field === "phone"} />

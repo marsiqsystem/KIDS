@@ -7,6 +7,7 @@ import { DobFields, DoorBar, Field, Refusal, grouped, st } from "@/components/do
 import { api } from "@/lib/api";
 import { findSchools } from "@/lib/school-search";
 import { deviceId } from "@/lib/session";
+import { step } from "@/lib/doorlog";
 import { color, font, radius } from "@/theme";
 
 /**
@@ -41,6 +42,7 @@ export default function FindId() {
   }, []);
 
   const shown = useMemo(() => (query.trim() ? findSchools(schools ?? [], query) : []), [schools, query]);
+  useEffect(() => step("find.view"), []);
   const ready = name.trim().length >= 2 && d && m && y.length === 4 && school;
 
   async function find() {
@@ -53,9 +55,11 @@ export default function FindId() {
         body: { name, day: d, month: m, year: y, school: `${school.centre_code}|${school.school_code}`, deviceId: await deviceId() },
         retry: true,
       });
+      step("find.search", r.ok ? `found_${Math.min(r.found.length, 9)}` : r.field);
       if (r.ok) setFound(r.found);
       else setRefusal({ field: r.field, message: r.message });
     } catch {
+      step("find.search", "offline");
       setRefusal({ field: "name", message: "No connection. Check the internet and try again." });
     }
     setBusy(false);

@@ -342,3 +342,24 @@ create index if not exists coaching_presence_seen_idx on coaching_presence (seen
 -- their details left the office nobody to ring. Null for accounts claimed
 -- before then, and for app builds that predate the question.
 alter table app_accounts add column if not exists phone text;
+
+-- Where students get stuck on the way in (6 Dec 2026). One row per step a
+-- phone reaches on the door screens - sign in, claim, find my ID, register,
+-- ask, choose a password, scan the KIDS card - so the redesign is chosen by
+-- numbers, not guesses. NOTHING typed is ever stored: `step` and `detail` are
+-- fixed codes from the app ("claim.check", "unknown"), checked against a
+-- pattern by /api/m/v1/door/step. `device` is the app's own random install id
+-- (the one sent with every claim), so a funnel can follow one phone and see
+-- whether it got in. `attempt` is new each time the app starts.
+create table if not exists door_steps (
+  id       bigserial   primary key,
+  at       timestamptz not null default now(),
+  device   text        not null,
+  attempt  text        not null,
+  step     text        not null,
+  detail   text,
+  app      text
+);
+
+create index if not exists door_steps_at_idx     on door_steps (at desc);
+create index if not exists door_steps_device_idx on door_steps (device, at);

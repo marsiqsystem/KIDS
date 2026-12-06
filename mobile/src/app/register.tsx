@@ -6,6 +6,7 @@ import { Btn } from "@/components/kit";
 import { DobFields, DoorBar, Field, Notice, Refusal, grouped, st } from "@/components/doorKit";
 import { api } from "@/lib/api";
 import { useDoorWatch } from "@/lib/door";
+import { step as logStep } from "@/lib/doorlog";
 import { findSchools } from "@/lib/school-search";
 import { deviceId } from "@/lib/session";
 import { color, font, radius } from "@/theme";
@@ -42,6 +43,9 @@ const STREAMS = ["Arts", "Commerce", "Science"];
 export default function Register() {
   const { application, door, opening, again } = useDoorWatch();
   const [fresh, setFresh] = useState(false);
+  // What the screen is showing: the form, or where an application is up to.
+  const face = opening || door?.state === "ready" ? "opening" : !fresh && application?.status ? application.status : "form";
+  useEffect(() => logStep("register.view", face), [face]);
 
   if (opening || door?.state === "ready") {
     return (
@@ -101,6 +105,7 @@ const GUEST_STEPS = ["Who you are", "Send"];
 
 function Form({ onSent }: { onSent: () => void }) {
   const [step, setStep] = useState(0);
+  useEffect(() => logStep("register.step", String(step)), [step]);
   const [name, setName] = useState("");
   const [d, setD] = useState("");
   const [m, setM] = useState("");
@@ -142,6 +147,7 @@ function Form({ onSent }: { onSent: () => void }) {
 
   async function send(notMe = false) {
     if (phone.replace(/\D/g, "").length < 10) {
+      logStep("register.send", "phone_short");
       setRefusal({
         field: "phone",
         message: guest
@@ -174,6 +180,7 @@ function Form({ onSent }: { onSent: () => void }) {
         // The server takes a second send from this phone as the same application.
         retry: true,
       });
+      logStep("register.send", r.ok ? (notMe ? "ok_not_me" : "ok") : `${r.field ?? "refused"}${r.next ? `:${r.next.to}` : ""}`);
       if (r.ok) onSent();
       else {
         setRefusal({
@@ -186,6 +193,7 @@ function Form({ onSent }: { onSent: () => void }) {
         setStep(r.field === "school" ? 1 : r.field === "phone" ? 2 : 0);
       }
     } catch {
+      logStep("register.send", "offline");
       setRefusal({ field: "name", message: "No connection. Check the internet and try again." });
     }
     setBusy(false);

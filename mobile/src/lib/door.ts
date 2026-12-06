@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { api } from "@/lib/api";
 import { deviceId, useSession } from "@/lib/session";
+import { step } from "@/lib/doorlog";
 
 /**
  * Watching for the office's approval — the website's useDoorStatus
@@ -63,6 +64,7 @@ export function useDoorWatch() {
           setOpening(true);
           const o = await api<{ ok: boolean; token?: string }>("/door/open", { method: "POST", body: { deviceId: id } });
           // On success the layout swaps the door for "choose your password".
+          step("door.open", o.ok && o.token ? "ok" : "refused");
           if (o.ok && o.token) await adopt(o.token, true);
           else if (!stopped) {
             setOpening(false);

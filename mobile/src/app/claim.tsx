@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Btn } from "@/components/kit";
+import CardScan from "@/components/CardScan";
+import { step } from "@/lib/doorlog";
 import { DobFields, DoorBar, Field, Refusal, grouped, st } from "@/components/doorKit";
 import { api } from "@/lib/api";
 import { deviceId, useSession } from "@/lib/session";
@@ -34,6 +36,7 @@ export default function Claim() {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refused | null>(null);
   const digits = uid.replace(/\D/g, "").slice(0, 9);
+  useEffect(() => step("claim.view", initial ? "with_id" : null), [initial]);
 
   const way = (next: Way) => {
     if (next.to === "find") router.push("/find-id");
@@ -42,17 +45,20 @@ export default function Claim() {
     else router.replace({ pathname: "/ask", params: { id: digits } });
   };
 
-  async function check() {
+  // `id` given by a card scan, which has not reached `uid` state yet.
+  async function check(id: string = digits) {
     setBusy(true);
     setRefusal(null);
     try {
-      const r = await api<{ state: "unknown" | "claimed" | "no_dob" | "ok" }>("/door/claim-check", { method: "POST", body: { uid: digits }, retry: true });
+      const r = await api<{ state: "unknown" | "claimed" | "no_dob" | "ok" }>("/door/claim-check", { method: "POST", body: { uid: id }, retry: true });
+      step("claim.check", r.state);
       if (r.state === "ok") setChecked(true);
-      else if (r.state === "no_dob") router.replace({ pathname: "/ask", params: { id: digits } });
+      else if (r.state === "no_dob") router.replace({ pathname: "/ask", params: { id } });
       else if (r.state === "claimed")
         setRefusal({ field: "uid", message: "This account is already open. Sign in with your password.", next: { label: "Sign in", to: "signin" } });
       else setRefusal({ field: "uid", message: "No student with that number. Check the 9 digits on your KIDS card.", next: { label: "Lost your card? Find my User ID", to: "find" } });
     } catch {
+      step("claim.check", "offline");
       setRefusal({ field: "uid", message: "No connection. Check the internet and try again." });
     }
     setBusy(false);
@@ -60,10 +66,12 @@ export default function Claim() {
 
   async function claim() {
     if (phone.replace(/\D/g, "").length < 10) {
+      step("claim.submit", "phone_short");
       setRefusal({ field: "phone", message: "Type your family's 10-digit mobile number, so the office can call if something is wrong." });
       return;
     }
     if (password !== again) {
+      step("claim.submit", "password_mismatch");
       setRefusal({ field: "password", message: "The two passwords are not the same. Type them again." });
       return;
     }
@@ -74,6 +82,7 @@ export default function Claim() {
         method: "POST",
         body: { uid: digits, day: d, month: m, year: y, guardianPhone: phone, password, deviceId: await deviceId() },
       });
+      step("claim.submit", r.ok ? "ok" : r.field);
       if (r.ok) {
         // The layout swaps the door for the app by itself.
         await adopt(r.token, false);
@@ -81,6 +90,7 @@ export default function Claim() {
       }
       setRefusal(r);
     } catch {
+      step("claim.submit", "offline");
       setRefusal({ field: "uid", message: "No connection. Check the internet and try again." });
     }
     setBusy(false);
@@ -104,6 +114,15 @@ export default function Claim() {
           bad={refusal?.field === "uid"}
           editable={!busy}
         />
+        {!checked ? (
+          <CardScan
+            screen="claim"
+            onUid={(u) => {
+              setUid(u);
+              void check(u);
+            }}
+          />
+        ) : null}
         {checked ? (
           <>
             <DobFields day={d} month={m} year={y} onDay={setD} onMonth={setM} onYear={setY} bad={refusal?.field === "dob"} />
@@ -118,7 +137,7 @@ export default function Claim() {
             <Btn label={busy ? "Opening" : "Open my account"} busy={busy} disabled={!d || !m || y.length !== 4 || !phone || !password || !again} onPress={claim} />
           ) : (
             <>
-              <Btn label={busy ? "Checking" : "Continue"} busy={busy} disabled={digits.length !== 9} onPress={check} />
+              <Btn label={busy ? "Checking" : "Continue"} busy={busy} disabled={digits.length !== 9} onPress={() => check()} />
               <Btn label="Lost your KIDS card? Find my User ID" kind="outline" onPress={() => router.push("/find-id")} />
             </>
           )}

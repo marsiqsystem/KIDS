@@ -237,6 +237,74 @@
   margin-top: 10px;
 }
 
+/* ------------------------------------------- coming up (6 Dec 2026) --- */
+
+.up {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--white);
+  border: 1px solid var(--cream-muted);
+}
+
+.up__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.up__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.up__list li + li {
+  border-top: 1px solid var(--cream-muted);
+}
+
+.up__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.up__day {
+  flex: 0 0 auto;
+  min-width: 78px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--maroon);
+}
+
+.up__what {
+  display: grid;
+  min-width: 0;
+}
+
+.up__title {
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.up__when {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
 /* ---------------------------------------------------------------- late --- */
 
 .late {

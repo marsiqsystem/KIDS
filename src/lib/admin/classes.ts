@@ -380,6 +380,33 @@ export async function nextClassFor(uid: string): Promise<LiveClass | null> {
 }
 
 /**
+ * The classes coming up for a student, for the "Coming up" list on Home
+ * (6 Dec 2026): any batch they are in, not yet opened, not called off, from
+ * now to two weeks ahead, soonest first. `except` drops the one the Next class
+ * card already shows, so a class is never on Home twice.
+ */
+export async function upcomingClassesFor(
+  uid: string,
+  except?: string | null,
+  limit = 5,
+): Promise<Pick<LiveClass, "id" | "title" | "subject" | "starts_at" | "minutes">[]> {
+  const rows = (await sql`
+    select c.id::text, c.title, c.subject, c.starts_at, c.minutes
+      from admin_classes c
+     where exists (
+             select 1 from admin_batch_members m
+              where m.batch_id = c.batch_id and m.uid = ${uid} and m.removed_at is null
+           )
+       and c.cancelled_at is null and c.started_at is null and c.ended_at is null
+       and c.starts_at > now()
+       and c.starts_at < now() + interval '14 days'
+     order by c.starts_at
+     limit ${limit + 1}
+  `) as Pick<LiveClass, "id" | "title" | "subject" | "starts_at" | "minutes">[];
+  return rows.filter((r) => r.id !== except).slice(0, limit);
+}
+
+/**
  * Note that we signed somebody a token.
  *
  * Not presence. See the comment on the table: a row here means they tapped

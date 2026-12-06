@@ -14,6 +14,7 @@ import { poolFor } from "@/lib/app/bank";
 import { unreadCount } from "@/lib/app/notices";
 import { subjectShort } from "@/lib/app/subjects";
 import NextClass from "@/components/app/NextClass";
+import UpcomingClasses from "@/components/app/UpcomingClasses";
 import TheDay from "@/components/app/TheDay";
 import DayLate from "@/components/app/DayLate";
 import DayAway from "@/components/app/DayAway";
@@ -96,6 +97,7 @@ export default async function HomePage() {
       <>
         <Hero eyebrow={greeting()} title={name} chips={[{ label: `Class ${student.class}` }]} unread={unread} />
         <NextClass uid={student.uid} />
+        <UpcomingClasses uid={student.uid} />
         {noStream ? (
           <NoStream cls={student.class} />
         ) : (
@@ -176,6 +178,8 @@ export default async function HomePage() {
       <Hero eyebrow={greeting()} title={name} chips={done ? undefined : chips} unread={unread} />
 
       <NextClass uid={student.uid} />
+
+      <UpcomingClasses uid={student.uid} />
 
       {!set ? (
         // Nothing the loop can put in front of them in these subjects.

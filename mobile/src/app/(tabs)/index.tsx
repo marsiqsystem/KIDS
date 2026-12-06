@@ -5,6 +5,7 @@ import { CheckCheck, ChevronRight, Lock } from "lucide-react-native";
 import { Btn, Card, Empty, Hero, Loading, MaroonCard, Offline, Pips, Ring, Screen, Streak, s, type PipKind } from "@/components/kit";
 import SubjectChooser, { type Offer } from "@/components/SubjectChooser";
 import NextClass, { type NextClassModel } from "@/components/day/NextClass";
+import UpcomingClasses, { type UpcomingClass } from "@/components/day/UpcomingClasses";
 import { DayAway, DayLate, TheDay, type Day } from "@/components/day/TheDay";
 import { useScreen } from "@/hooks/useScreen";
 import { color, font } from "@/theme";
@@ -20,6 +21,7 @@ type Base = { greeting: string; name: string; cls: string; examLive: boolean; un
 type Common = Base & {
   unread: number;
   nextClass: NextClassModel | null;
+  upcoming?: UpcomingClass[];
   chips: string[];
   streak: { days: number; best: number; week: { date: string; done: boolean }[]; today: string };
   supply: { seen: number; total: number; unseen: number; allSeen: boolean };
@@ -27,7 +29,7 @@ type Common = Base & {
 };
 type HomeModel =
   | (Base & { face: "coaching"; day: Day; present: number; streak: number })
-  | (Base & { face: "choose"; unread: number; nextClass: NextClassModel | null; noStream: boolean; perDay: number; offer: Offer[] })
+  | (Base & { face: "choose"; unread: number; nextClass: NextClassModel | null; upcoming?: UpcomingClass[]; noStream: boolean; perDay: number; offer: Offer[] })
   | (Common & { face: "empty" })
   | (Common & {
       face: "today" | "done";
@@ -54,6 +56,7 @@ export default function Home() {
           <Offline show={failed} />
           {/* A class the student is expected at outranks the invitation. */}
           <NextClass c={data.nextClass} />
+          <UpcomingClasses list={data.upcoming} />
           {data.noStream ? (
             <Card tone="dashed">
               <Empty title="Your stream is not on file" line="Ask the office to add Arts, Commerce or Science, then your subjects appear here." />
@@ -82,6 +85,7 @@ export default function Home() {
       <View style={{ paddingHorizontal: 16, gap: 14 }}>
         <Offline show={failed} />
         <NextClass c={data.nextClass} />
+        <UpcomingClasses list={data.upcoming} />
 
         {data.face === "empty" ? (
           <Card tone="dashed" style={{ alignItems: "center", gap: 10 }}>

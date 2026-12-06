@@ -6,7 +6,7 @@ import { unreadCount } from "@/lib/app/notices";
 import { subjectShort, subjectHue, subjectInitials } from "@/lib/app/subjects";
 import { dayFor, programmeFor } from "@/lib/app/day";
 import { touchPresence, roomFor } from "@/lib/app/room";
-import { nextClassFor } from "@/lib/admin/classes";
+import { nextClassFor, upcomingClassesFor } from "@/lib/admin/classes";
 import { windowFor, phaseOf } from "@/lib/exam/schedule";
 
 export const runtime = "nodejs";
@@ -64,6 +64,14 @@ export async function GET() {
         minutes: live.minutes,
       }
     : null;
+  // "Coming up" under the card: the rest of the next two weeks (6 Dec 2026).
+  const upcoming = (await upcomingClassesFor(student.uid, live?.id)).map((c) => ({
+    id: c.id,
+    title: c.title,
+    subject: c.subject,
+    startsAt: new Date(c.starts_at).toISOString(),
+    minutes: c.minutes,
+  }));
 
   const state = await loopState(student);
   // After loopState, never beside it: loopState mints today's set, and the bell
@@ -83,7 +91,7 @@ export async function GET() {
           chapters: s.chapters,
           videos: s.videos,
         }));
-    return json({ ...base, unread, nextClass, face: "choose", noStream, perDay: NEW_PER_DAY, offer });
+    return json({ ...base, unread, nextClass, upcoming, face: "choose", noStream, perDay: NEW_PER_DAY, offer });
   }
 
   const [streak, answers] = await Promise.all([streakFor(student.uid), answersFor(student.uid)]);
@@ -116,6 +124,7 @@ export async function GET() {
     ...base,
     unread,
     nextClass,
+    upcoming,
     chips,
     streak: { days: streak.days, best: streak.best, week: streak.week, today },
     supply: { seen: supply.seen, total: supply.total, unseen: supply.unseen, allSeen },

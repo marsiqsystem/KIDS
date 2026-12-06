@@ -3,6 +3,7 @@ import { logAdminEvent } from "@/lib/admin/staff";
 import { newRoomName } from "@/lib/live/jitsi";
 import { sendToBatch } from "@/lib/app/push";
 import { recordingOpenToStudent } from "@/lib/admin/recordings";
+import { announceCalledOff, announceNewClass } from "@/lib/admin/class-notices";
 
 /**
  * Live classes.
@@ -204,6 +205,12 @@ export async function createClass(input: {
     starts_at: input.startsAt.toISOString(),
   });
 
+  // The batch hears about it now, not only when the room opens (6 Dec 2026).
+  await announceNewClass(
+    { id: rows[0].id, batchId: input.batchId, title: input.title, startsAt: input.startsAt },
+    input.by,
+  );
+
   return rows[0].id;
 }
 
@@ -277,11 +284,14 @@ export async function endClass(id: string, by: string): Promise<void> {
 }
 
 export async function cancelClass(id: string, by: string): Promise<void> {
-  await sql`
+  const changed = (await sql`
     update admin_classes set cancelled_at = now(), cancelled_by = ${by}
      where id = ${id} and cancelled_at is null
-  `;
+    returning id
+  `) as unknown[];
   await logAdminEvent(by, "class_cancelled", { kind: "batch", id }, { class_id: id });
+  // Only a class the batch was told about is worth a "called off" push.
+  if (changed.length) await announceCalledOff(id, by);
 }
 
 /** The unlisted YouTube link, pasted in after the class. */

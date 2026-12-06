@@ -15,7 +15,8 @@ const time = (iso: string) => fmt(iso, { hour: "numeric", minute: "2-digit", hou
 function when(iso: string): string {
   const day = (d: string) => fmt(d, { year: "numeric", month: "2-digit", day: "2-digit" });
   if (day(iso) === day(new Date().toISOString())) return `today ${time(iso)}`;
-  return `${fmt(iso, { weekday: "long" })} ${time(iso)}`;
+  // With the date: a weekday alone could be this week or next month.
+  return `${fmt(iso, { weekday: "long", day: "numeric", month: "short" })} ${time(iso)}`;
 }
 
 export default function NextClass({ c }: { c: NextClassModel | null | undefined }) {

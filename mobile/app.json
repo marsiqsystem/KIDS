@@ -4,7 +4,7 @@
     "owner": "iq-systems-and-research-solutions-private-limited",
     "slug": "kids",
     "version": "2.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon-full-1024.png",
     "scheme": "kidsset",
     "userInterfaceStyle": "light",
@@ -20,7 +20,7 @@
     "ios": {
       "bundleIdentifier": "org.kidskolkata.set",
       "supportsTablet": false,
-      "buildNumber": "14",
+      "buildNumber": "15",
       "icon": "./assets/images/icon-full-1024.png"
     },
     "android": {
@@ -31,7 +31,7 @@
         "backgroundImage": "./assets/images/adaptive-background.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 14,
+      "versionCode": 15,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",

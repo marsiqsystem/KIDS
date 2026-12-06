@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -7,6 +7,7 @@ import { CalendarX, Hourglass, Unlink, Users, Wrench, X } from "lucide-react-nat
 import { Btn, Card, Head, Loading, Offline, Screen, s as kit } from "@/components/kit";
 import { useScreen } from "@/hooks/useScreen";
 import { color, font, radius } from "@/theme";
+import { allowRotation, lockUpright } from "@/lib/orientation";
 
 /**
  * A class — the website's /app/class/[id], decided on the server by the same
@@ -119,11 +120,21 @@ document.head.appendChild(s);
 
 function LiveRoom({ m }: { m: Extract<ClassModel, { state: "live" }> }) {
   const insets = useSafeAreaInsets();
+  // Sideways, every line of height belongs to the board: the note goes, and
+  // the notch (now at a side) is padded instead of the top.
+  const { width, height } = useWindowDimensions();
+  const sideways = width > height;
   const [unreachable, setUnreachable] = useState(false);
   // Fixed at the first token. The screen refetches when it comes back into
   // view, and a fresh token must not reload a class the child is sitting in.
   const [html] = useState(() => roomHtml(m));
   const base = `https://${m.domain}/`;
+
+  // Sideways shows the board bigger. Only here, and upright again on leaving.
+  useEffect(() => {
+    allowRotation();
+    return () => lockUpright();
+  }, []);
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
@@ -136,7 +147,16 @@ function LiveRoom({ m }: { m: Extract<ClassModel, { state: "live" }> }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#000", paddingTop: insets.top }}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: "#000",
+        paddingTop: insets.top,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+        paddingBottom: sideways ? insets.bottom : 0,
+      }}
+    >
       <View style={s.bar}>
         <View style={s.dot} />
         <Text style={s.title} numberOfLines={1}>
@@ -171,7 +191,9 @@ function LiveRoom({ m }: { m: Extract<ClassModel, { state: "live" }> }) {
           setSupportMultipleWindows={false}
         />
       )}
-      <Text style={[s.note, { paddingBottom: insets.bottom + 8 }]}>You join muted. Raise your hand; when your teacher allows it, tap your own mic.</Text>
+      {sideways ? null : (
+        <Text style={[s.note, { paddingBottom: insets.bottom + 8 }]}>You join muted. Raise your hand; when your teacher allows it, tap your own mic.</Text>
+      )}
     </View>
   );
 }

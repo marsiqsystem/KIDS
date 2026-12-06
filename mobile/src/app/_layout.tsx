@@ -8,10 +8,13 @@ import { SessionProvider, useSession } from "@/lib/session";
 import { usePush } from "@/lib/push";
 import UpdateGate from "@/components/UpdateGate";
 import { color } from "@/theme";
+import { lockUpright } from "@/lib/orientation";
 
 // Hold the KIDS splash until the fonts are in and the phone knows whether
 // anyone is signed in, so the first frame is the right screen in the right type.
 SplashScreen.preventAutoHideAsync();
+// Upright everywhere; only a live class lets go (src/lib/orientation.ts).
+lockUpright();
 
 export default function Root() {
   const [fontsLoaded] = useFonts({

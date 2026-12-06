@@ -77,7 +77,15 @@ export async function createStaffSession(staffId: string): Promise<void> {
      * publish screen on the one night it matters.
      */
     path: "/",
-    expires: new Date(expiresAt),
+    /**
+     * Max-Age, not Expires. Expires is a calendar date the phone compares with
+     * its own clock, so a phone set a day ahead throws the cookie away the
+     * moment it arrives: the teacher sees the next screen once and is "Not
+     * signed in" on the very next tap (6 Dec 2026, T-0020, digest 2434359930).
+     * Max-Age counts from when the cookie arrives. The signed expiry above is
+     * still checked against the server's clock.
+     */
+    maxAge: MAX_AGE_MS / 1000,
   });
 }
 

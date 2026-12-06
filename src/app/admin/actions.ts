@@ -73,6 +73,7 @@ import { youtubeId } from "@/lib/content/video-overrides";
 import { computeAward, computePaperResults } from "@/lib/exam/marking";
 import {
   createStaffSession,
+  currentStaff,
   destroyStaffSession,
   requireStaff,
 } from "@/lib/admin/session";
@@ -207,7 +208,15 @@ export async function signOut(): Promise<void> {
  * performs on their own account, so it takes no role.
  */
 export async function changeOwnPassword(_prev: State, formData: FormData): Promise<State> {
-  const staff = await requireStaff();
+  // Said in words, not thrown: a throw reaches the teacher as a bare error number.
+  const staff = await currentStaff();
+  if (!staff) {
+    return {
+      message:
+        "This browser did not keep you signed in. Check that the phone's date and time are correct, then sign in again.",
+      field: "password",
+    };
+  }
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
 

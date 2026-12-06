@@ -1,0 +1,334 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { BoardJoin } from "./actions";
+
+/**
+ * The smart board's page: type the code, join silent, share the board.
+ *
+ * The board is the teacher's second screen in their own class. It sends no
+ * camera and no microphone, and plays no sound (`startSilent`): the phone on
+ * its stand is in the same room, and a board playing the class back into the
+ * phone's microphone would echo for every student.
+ *
+ * Sharing is one big button here, and - where the browser can do it (Chrome
+ * and Edge on Windows) - a small always-on-top window with the same button,
+ * so the teacher can go to their whiteboard app and still stop or start the
+ * share without coming back to this page.
+ */
+
+interface JitsiApi {
+  dispose(): void;
+  addListener(event: string, handler: (...args: unknown[]) => void): void;
+  executeCommand(command: string, ...args: unknown[]): void;
+}
+
+type Joined = Extract<BoardJoin, { ok: true }>;
+
+interface DocumentPiP {
+  requestWindow(o: { width: number; height: number }): Promise<Window>;
+}
+
+export default function BoardClient({ join }: { join: (code: string) => Promise<BoardJoin> }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [room, setRoom] = useState<Joined | null>(null);
+  const [ended, setEnded] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      const r = await join(code);
+      if (r.ok) setRoom(r);
+      else setMessage(r.message);
+    } catch {
+      setMessage("Could not reach kidskolkata.org. Check the board's internet and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (ended) {
+    return (
+      <Page>
+        <h1 className="text-xl font-bold">The board has left the class.</h1>
+        <p className="mt-2 text-sm text-white/70">
+          To join again, tap Board on the teacher&apos;s phone and type the new code.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setEnded(false);
+            setRoom(null);
+            setCode("");
+          }}
+          className="mt-6 rounded-lg bg-white px-5 py-3 text-base font-semibold text-[#7B1E2B]"
+        >
+          Type a code
+        </button>
+      </Page>
+    );
+  }
+
+  if (room) return <BoardRoom room={room} onEnded={() => setEnded(true)} />;
+
+  return (
+    <Page>
+      <p className="text-xs font-semibold tracking-widest text-white/60">KIDS · LIVE CLASS</p>
+      <h1 className="mt-1 text-2xl font-bold">Show this board in the class</h1>
+      <p className="mt-2 max-w-md text-sm text-white/70">
+        On the teacher&apos;s phone, in the class, tap <strong>Board</strong>. Type the code it
+        shows.
+      </p>
+      <form onSubmit={submit} className="mt-6 flex flex-col items-center gap-3">
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          inputMode="text"
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={8}
+          placeholder="CODE"
+          aria-label="Code from the teacher's phone"
+          className="w-64 rounded-lg border border-white/30 bg-white/10 px-4 py-3 text-center font-mono text-3xl font-bold tracking-[0.3em] text-white placeholder:text-white/30"
+        />
+        <button
+          type="submit"
+          disabled={busy || code.replace(/\s/g, "").length < 6}
+          className="w-64 rounded-lg bg-white px-5 py-3 text-base font-semibold text-[#7B1E2B] disabled:opacity-50"
+        >
+          {busy ? "Joining…" : "Join the class"}
+        </button>
+        {message ? <p className="max-w-sm text-sm text-[#ffb4b4]">{message}</p> : null}
+      </form>
+    </Page>
+  );
+}
+
+function Page({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-[#2B1A1C] px-6 text-center text-white">
+      {children}
+    </main>
+  );
+}
+
+function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const apiRef = useRef<JitsiApi | null>(null);
+  const pipRef = useRef<Window | null>(null);
+  const [joined, setJoined] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [floating, setFloating] = useState(false);
+  // A ref, so a new function from the parent never re-joins the room.
+  const endedRef = useRef(onEnded);
+  useEffect(() => {
+    endedRef.current = onEnded;
+  }, [onEnded]);
+
+  // What this browser can do. BoardRoom only ever mounts in the browser
+  // (after a code is typed), so reading `window` here is safe.
+  const [can] = useState(() => ({
+    share: Boolean(navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices),
+    float: "documentPictureInPicture" in window,
+  }));
+
+  useEffect(() => {
+    let api: JitsiApi | null = null;
+    let cancelled = false;
+
+    async function start() {
+      try {
+        await loadScript(`https://${room.domain}/external_api.js`);
+      } catch {
+        if (!cancelled) setFailed(true);
+        return;
+      }
+      const Ctor = (window as unknown as { JitsiMeetExternalAPI?: new (d: string, o: object) => JitsiApi })
+        .JitsiMeetExternalAPI;
+      if (cancelled || !box.current || !Ctor) return;
+
+      api = new Ctor(room.domain, {
+        roomName: room.room,
+        jwt: room.jwt,
+        parentNode: box.current,
+        width: "100%",
+        height: "100%",
+        userInfo: { displayName: "Board" },
+        configOverwrite: {
+          startWithAudioMuted: true,
+          startWithVideoMuted: true,
+          // Plays no sound at all: the teacher's phone is in the same room.
+          startSilent: true,
+          prejoinConfig: { enabled: false },
+          disableDeepLinking: true,
+          disableThirdPartyRequests: true,
+          disableInviteFunctions: true,
+        },
+        interfaceConfigOverwrite: {
+          VIDEO_LAYOUT_FIT: "nocrop",
+          MOBILE_APP_PROMO: false,
+          SHOW_JITSI_WATERMARK: false,
+          SHOW_CHROME_EXTENSION_BANNER: false,
+          // No camera, no microphone: the board only shows itself.
+          TOOLBAR_BUTTONS: ["desktop", "hangup"],
+        },
+      });
+      apiRef.current = api;
+
+      api.addListener("videoConferenceJoined", () => setJoined(true));
+      api.addListener("screenSharingStatusChanged", (...args) => {
+        const on = Boolean((args[0] as { on?: boolean } | undefined)?.on);
+        setSharing(on);
+      });
+      api.addListener("readyToClose", () => endedRef.current());
+      api.addListener("videoConferenceLeft", () => endedRef.current());
+    }
+
+    void start();
+    return () => {
+      cancelled = true;
+      apiRef.current = null;
+      pipRef.current?.close();
+      api?.dispose();
+    };
+  }, [room]);
+
+  // Keep the floating button's words in step with the share.
+  useEffect(() => {
+    const doc = pipRef.current?.document;
+    const b = doc?.getElementById("kids-share");
+    if (b) {
+      b.textContent = sharing ? "■ Stop showing the board" : "▶ Show the board";
+      b.setAttribute("data-on", sharing ? "1" : "0");
+    }
+  }, [sharing, floating]);
+
+  function toggleShare() {
+    apiRef.current?.executeCommand("toggleShareScreen");
+  }
+
+  async function float() {
+    const dpip = (window as unknown as { documentPictureInPicture?: DocumentPiP }).documentPictureInPicture;
+    if (!dpip) return;
+    try {
+      const w = await dpip.requestWindow({ width: 260, height: 96 });
+      w.document.body.innerHTML = `
+        <style>
+          body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#2B1A1C;font:600 16px system-ui,sans-serif}
+          button{width:92%;height:70%;border:0;border-radius:10px;font:inherit;cursor:pointer;background:#fff;color:#7B1E2B}
+          button[data-on="1"]{background:#B22234;color:#fff}
+        </style>
+        <button id="kids-share" data-on="0">▶ Show the board</button>`;
+      w.document.getElementById("kids-share")?.addEventListener("click", toggleShare);
+      w.addEventListener("pagehide", () => {
+        pipRef.current = null;
+        setFloating(false);
+      });
+      pipRef.current = w;
+      setFloating(true);
+    } catch {
+      // Refused or unsupported. The big button on this page still works.
+    }
+  }
+
+  if (failed) {
+    return (
+      <Page>
+        <h1 className="text-xl font-bold">The class server did not answer.</h1>
+        <p className="mt-2 text-sm text-white/70">Check the board&apos;s internet, then reload this page.</p>
+      </Page>
+    );
+  }
+
+  return (
+    <main className="flex h-dvh flex-col bg-[#2B1A1C] text-white">
+      <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-5 py-3">
+        <span
+          className={`h-2.5 w-2.5 shrink-0 rounded-full ${sharing ? "bg-[#ff5a5a]" : joined ? "bg-[#7bd88f]" : "bg-white/40"}`}
+          aria-hidden
+        />
+        <h1 className="min-w-0 truncate text-sm font-bold">Board · {room.title}</h1>
+        <span className="ml-auto shrink-0 text-xs text-white/60">
+          {!joined ? "Joining…" : sharing ? "Students can see this board" : "In the class, not showing"}
+        </span>
+      </header>
+
+      <div className="flex min-h-0 grow flex-col items-center justify-center gap-5 p-6 text-center">
+        {!can.share ? (
+          <p className="max-w-lg text-base text-[#ffb4b4]">
+            This browser cannot share the board&apos;s screen. Open kidskolkata.org/board in Chrome or
+            Edge on the board&apos;s computer side.
+          </p>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={!joined}
+              onClick={toggleShare}
+              className={`rounded-2xl px-10 py-6 text-2xl font-bold shadow-lg disabled:opacity-40 ${
+                sharing ? "bg-[#B22234] text-white" : "bg-white text-[#7B1E2B]"
+              }`}
+            >
+              {sharing ? "■ Stop showing the board" : "▶ Show the board to students"}
+            </button>
+            <ol className="max-w-xl list-decimal space-y-1 pl-6 text-left text-sm text-white/75">
+              <li>
+                Tap the button. When the browser asks what to share, choose <strong>Entire screen</strong>,
+                then <strong>Share</strong>.
+              </li>
+              <li>Open your whiteboard app and teach. Students see the board large and you beside it.</li>
+              <li>
+                {can.float
+                  ? "Use the floating button to stop or start showing the board from any app."
+                  : "To stop, come back to this page, or use the browser's own Stop sharing bar."}
+              </li>
+            </ol>
+            {can.float ? (
+              <button
+                type="button"
+                disabled={!joined || floating}
+                onClick={float}
+                className="rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold disabled:opacity-40"
+              >
+                {floating ? "Floating button is on" : "Put the button on top of every app"}
+              </button>
+            ) : null}
+          </>
+        )}
+      </div>
+
+      {/* The room itself, small: it has to exist for the share to run, and
+          the teacher can glance at what the class is seeing. */}
+      <div className="relative mx-auto mb-4 h-40 w-72 shrink-0 overflow-hidden rounded-lg border border-white/20 [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0">
+        <div ref={box} className="absolute inset-0" />
+      </div>
+    </main>
+  );
+}
+
+function loadScript(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
+    if (existing) {
+      if (existing.dataset.loaded === "1") return resolve();
+      existing.addEventListener("load", () => resolve());
+      existing.addEventListener("error", () => reject(new Error("script failed")));
+      return;
+    }
+    const el = document.createElement("script");
+    el.src = src;
+    el.async = true;
+    el.addEventListener("load", () => {
+      el.dataset.loaded = "1";
+      resolve();
+    });
+    el.addEventListener("error", () => reject(new Error("script failed")));
+    document.head.appendChild(el);
+  });
+}

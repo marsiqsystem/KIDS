@@ -6,7 +6,8 @@ import { findClass, noteTokenIssued, teachesBatch } from "@/lib/admin/classes";
 import { liveConfigured, liveDomain, mintToken, recordingConfigured } from "@/lib/live/jitsi";
 import JitsiRoom from "@/components/live/JitsiRoom";
 import FullscreenButton from "@/components/live/FullscreenButton";
-import { endClassFromRoom } from "@/app/admin/actions";
+import BoardCodeButton from "@/components/live/BoardCodeButton";
+import { boardCodeForClass, endClassFromRoom } from "@/app/admin/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -98,7 +99,10 @@ export default async function TeacherRoom({ params }: { params: Promise<{ id: st
           {live.batch_name}
           {live.subject ? ` · ${live.subject}` : ""} · {live.attended} joined
         </span>
-        <FullscreenButton />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <BoardCodeButton getCode={boardCodeForClass.bind(null, id)} />
+          <FullscreenButton />
+        </div>
       </header>
 
       {/* `relative`, because JitsiRoom fills its parent absolutely. */}

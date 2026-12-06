@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { boardCode } from "@/lib/live/board";
 import { redirect } from "next/navigation";
 import { adminConfigured, keyIsValid } from "@/lib/admin/auth";
 import {
@@ -530,6 +531,21 @@ export async function endClassFromRoom(classId: string): Promise<void> {
   const by = await requireBatchRights(live.batch_id);
   await endClass(classId, by.staff_id);
   refresh();
+}
+
+/**
+ * The code the board in the classroom types to join this class as the
+ * teacher's second screen (src/lib/live/board.ts). Only for someone who takes
+ * the batch, and only while the class is open.
+ */
+export async function boardCodeForClass(classId: string): Promise<{ code?: string; message?: string }> {
+  const live = await findClass(classId);
+  if (!live) return { message: "No such class." };
+  await requireBatchRights(live.batch_id);
+  if (!live.started_at || live.ended_at || live.cancelled_at) {
+    return { message: "The class is not open, so no board can join it." };
+  }
+  return { code: boardCode(classId) };
 }
 
 export async function closeClass(_prev: State, formData: FormData): Promise<State> {

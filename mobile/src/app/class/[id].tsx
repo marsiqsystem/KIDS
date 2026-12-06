@@ -88,6 +88,9 @@ function roomHtml(m: Extract<ClassModel, { state: "live" }>): string {
       disableInviteFunctions: true,
     },
     interfaceConfigOverwrite: {
+      // Whole picture, never cropped: a sideways board on an upright phone
+      // kept only its middle under Jitsi's default 'both' (6 Dec 2026).
+      VIDEO_LAYOUT_FIT: "nocrop",
       MOBILE_APP_PROMO: false,
       SHOW_JITSI_WATERMARK: false,
       SHOW_CHROME_EXTENSION_BANNER: false,

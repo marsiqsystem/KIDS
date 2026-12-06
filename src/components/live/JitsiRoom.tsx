@@ -33,6 +33,7 @@ export default function JitsiRoom({
   room,
   jwt,
   displayName,
+  subject,
   moderator,
   onLeave,
   onEndClass,
@@ -42,6 +43,12 @@ export default function JitsiRoom({
   room: string;
   jwt: string;
   displayName: string;
+  /**
+   * The class title, set as the room's subject by the teacher's embed. Left
+   * unset, Jitsi shows the room id made "readable" ("Kids 0 B 5 B 2 C 50…"),
+   * on every screen and burned into every recording.
+   */
+  subject?: string;
   moderator: boolean;
   /** Where to send them when the call ends. */
   onLeave?: string;
@@ -149,8 +156,24 @@ export default function JitsiRoom({
           disableThirdPartyRequests: true,
           // Nothing here should invite a child to invite somebody else.
           disableInviteFunctions: true,
+          /**
+           * The teacher's toolbar never hides. Jitsi slides it away after a
+           * few seconds, and teachers on phones reported "the options are not
+           * showing" (6 Dec 2026). Students keep the default.
+           */
+          ...(moderator ? { toolbarConfig: { alwaysVisible: true } } : {}),
         },
         interfaceConfigOverwrite: {
+          /**
+           * Show the whole picture, never crop it. Jitsi's default ('both')
+           * zooms a video until it fills the box and cuts off the rest: a
+           * sideways board on an upright phone lost both its edges, and a
+           * teacher's own face filled the screen. The server's
+           * interface_config.js says the same since 6 Dec (that copy is what
+           * the recorder reads); this keeps it true if a Jitsi upgrade
+           * overwrites that file.
+           */
+          VIDEO_LAYOUT_FIT: "nocrop",
           MOBILE_APP_PROMO: false,
           SHOW_JITSI_WATERMARK: false,
           SHOW_CHROME_EXTENSION_BANNER: false,
@@ -197,6 +220,7 @@ export default function JitsiRoom({
         api.addListener("videoConferenceJoined", () => {
           api?.executeCommand("toggleModeration", true, "audio");
           api?.executeCommand("toggleModeration", true, "video");
+          if (subject) api?.executeCommand("subject", subject);
 
           /**
            * Then ASK whether it took, and put the answer on the teacher's own
@@ -269,7 +293,7 @@ export default function JitsiRoom({
       // player learned the same lesson about tearing down on the way out.
       api?.dispose();
     };
-  }, [domain, room, jwt, displayName, moderator, onLeave, record]);
+  }, [domain, room, jwt, displayName, subject, moderator, onLeave, record]);
 
   if (failed) {
     return (
@@ -307,39 +331,53 @@ export default function JitsiRoom({
        matched nothing at all - the iframe is created inside the ref'd box and
        so is this element's grandchild. A selector that silently matches nothing
        looks exactly like one that is wrong about what it does. */
-    <div className="absolute inset-0 [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0">
-      <div ref={box} className="absolute inset-0" />
-      {stage ? (
-        <p className="pointer-events-none absolute inset-x-0 top-1/2 px-4 text-center text-xs text-white/70">
-          {stage}
-        </p>
-      ) : null}
-      {/* The teacher's own strip, above the room: what is true, and the one
-          thing finishing a lesson means. Ours, not Jitsi's, because Jitsi's
-          hangup cannot tell "I am leaving" from "we are finished" and must not
-          be made to guess on a teacher's behalf. */}
+    <div className="absolute inset-0 flex flex-col [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0">
+      {/* The teacher's own strip: what is true, and the one thing finishing a
+          lesson means. Ours, not Jitsi's, because Jitsi's hangup cannot tell
+          "I am leaving" from "we are finished" and must not be made to guess
+          on a teacher's behalf.
+
+          A ROW ABOVE the room, never laid over it. Until 6 Dec 2026 it sat on
+          top of the iframe: on an upright phone its first sentence wrapped to
+          six lines, and it covered the self-view tile (where the pin button
+          is), Jitsi's top bar and the participants panel's close button -
+          a teacher reaching to pin a tile was tapping "End the class". One
+          line now, short words on a phone, the long ones from `sm` up. */}
       {moderator && (moderated !== null || onEndClass || recording !== null) ? (
         <div
-          className={`absolute inset-x-0 top-0 flex items-center justify-between gap-3 px-3 py-1 text-[11px] ${
-            moderated === false ? "bg-[#6b3f3f] text-white" : "bg-black/50 text-white/70"
+          className={`flex shrink-0 items-center gap-3 whitespace-nowrap px-3 py-1 text-[11px] ${
+            moderated === false ? "bg-[#6b3f3f] text-white" : "bg-[#1c1c1c] text-white/75"
           }`}
         >
-          <span className={moderated === false ? "font-semibold" : undefined}>
-            {moderated === null
-              ? ""
-              : moderated
-                ? "Students are held muted until you allow them."
-                : "⚠ Students can unmute themselves — the server is not holding them."}
+          <span className={`min-w-0 truncate ${moderated === false ? "font-semibold" : ""}`}>
+            {moderated === null ? null : moderated ? (
+              <>
+                <span className="sm:hidden">Students muted ✓</span>
+                <span className="hidden sm:inline">Students are held muted until you allow them.</span>
+              </>
+            ) : (
+              <>
+                <span className="sm:hidden">⚠ Students can unmute</span>
+                <span className="hidden sm:inline">
+                  ⚠ Students can unmute themselves — the server is not holding them.
+                </span>
+              </>
+            )}
           </span>
           {recording !== null ? (
             <span
-              className={`shrink-0 ${recording === "off" ? "rounded bg-[#6b3f3f] px-1.5 font-semibold text-white" : ""}`}
+              className={`ml-auto shrink-0 ${recording === "off" ? "rounded bg-[#6b3f3f] px-1.5 font-semibold text-white" : ""}`}
             >
-              {recording === "on"
-                ? "● Recording — it goes to Drive when the class ends"
-                : recording === "starting"
-                  ? "Starting the recording…"
-                  : "⚠ Not recording"}
+              {recording === "on" ? (
+                <>
+                  <span className="sm:hidden">● Recording</span>
+                  <span className="hidden sm:inline">● Recording — it goes to Drive when the class ends</span>
+                </>
+              ) : recording === "starting" ? (
+                "Starting recording…"
+              ) : (
+                "⚠ Not recording"
+              )}
             </span>
           ) : null}
           {onEndClass ? (
@@ -372,13 +410,24 @@ export default function JitsiRoom({
                   if (onLeave) window.location.href = onLeave;
                 }
               }}
-              className="shrink-0 rounded border border-[#8a6f66] px-2 py-0.5 font-semibold text-white disabled:opacity-50"
+              className={`${recording === null ? "ml-auto " : ""}shrink-0 rounded border border-[#8a6f66] px-2 py-0.5 font-semibold text-white disabled:opacity-50`}
             >
               {ending ? "Ending…" : "End the class"}
             </button>
           ) : null}
         </div>
       ) : null}
+      {/* The room takes whatever height is left. `relative` + `min-h-0`: the
+          iframe is pinned absolutely inside it, and a flex child without
+          min-h-0 will not shrink below its content. */}
+      <div className="relative min-h-0 grow">
+        <div ref={box} className="absolute inset-0" />
+        {stage ? (
+          <p className="pointer-events-none absolute inset-x-0 top-1/2 px-4 text-center text-xs text-white/70">
+            {stage}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

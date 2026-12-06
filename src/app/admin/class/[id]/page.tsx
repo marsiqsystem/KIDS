@@ -82,13 +82,19 @@ export default async function TeacherRoom({ params }: { params: Promise<{ id: st
   await noteTokenIssued(live.id, { staffId: staff.staff_id, moderator: true });
 
   return (
-    <main className="flex h-screen flex-col bg-[#FDFBF7] text-[#2B1A1C]">
-      <header className="flex shrink-0 items-center gap-4 border-b border-[#F2E9DA] px-5 py-3">
+    /* h-dvh, not h-screen. 100vh on a phone counts the strip behind the
+       browser's own toolbar, so Jitsi's toolbar - mic, camera, the ⋯ menu -
+       sat underneath Brave's bottom bar and teachers saw no options at all
+       (6 Dec 2026). dvh is the part of the screen actually visible. */
+    <main className="flex h-dvh flex-col bg-[#FDFBF7] text-[#2B1A1C]">
+      {/* One short line: on a sideways phone every pixel of height is the
+          board's. The batch is dropped below `sm`; the title truncates. */}
+      <header className="flex shrink-0 items-center gap-3 border-b border-[#F2E9DA] px-3 py-1.5">
         <Link href="/admin?tab=classes" className="text-[#7B1E2B]" aria-label="Back to classes">
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <h1 className="text-sm font-bold">{live.title}</h1>
-        <span className="text-xs text-[#6B5B5D]">
+        <h1 className="min-w-0 truncate text-sm font-bold">{live.title}</h1>
+        <span className="hidden min-w-0 truncate text-xs text-[#6B5B5D] sm:inline">
           {live.batch_name}
           {live.subject ? ` · ${live.subject}` : ""} · {live.attended} joined
         </span>
@@ -102,6 +108,7 @@ export default async function TeacherRoom({ params }: { params: Promise<{ id: st
           room={live.room}
           jwt={token}
           displayName={staff.full_name}
+          subject={live.title}
           moderator
           record={recordingConfigured()}
           onLeave="/admin?tab=classes"

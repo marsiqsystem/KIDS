@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import type { BoardJoin } from "./actions";
+import ClassPanel, { type ChatLine, type Hand } from "./ClassPanel";
 
 /**
  * The smart board's page: type the code, join silent, share the board.
@@ -15,12 +17,20 @@ import type { BoardJoin } from "./actions";
  * and Edge on Windows) - a small always-on-top window with the same button,
  * so the teacher can go to their whiteboard app and still stop or start the
  * share without coming back to this page.
+ *
+ * Since 7 Dec 2026 that window is the class panel (ClassPanel.tsx): hands up
+ * with "Let speak", the chat with a reply box, beside the share button. A
+ * teacher filming with a phone on a stand cannot see the phone; the board can
+ * see the class for them.
  */
 
 interface JitsiApi {
   dispose(): void;
   addListener(event: string, handler: (...args: unknown[]) => void): void;
   executeCommand(command: string, ...args: unknown[]): void;
+  getRoomsInfo(): Promise<{
+    rooms?: { isMainRoom?: boolean; participants?: { id: string; displayName?: string; role?: string }[] }[];
+  }>;
 }
 
 type Joined = Extract<BoardJoin, { ok: true }>;
@@ -125,6 +135,17 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [floating, setFloating] = useState(false);
+  const pipRoot = useRef<Root | null>(null);
+  const [hands, setHands] = useState<Hand[]>([]);
+  const [chat, setChat] = useState<ChatLine[]>([]);
+  const [people, setPeople] = useState(0);
+  const [flash, setFlash] = useState(false);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ping = useCallback(() => {
+    setFlash(true);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(false), 4000);
+  }, []);
   // A ref, so a new function from the parent never re-joins the room.
   const endedRef = useRef(onEnded);
   useEffect(() => {
@@ -141,6 +162,7 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
   useEffect(() => {
     let api: JitsiApi | null = null;
     let cancelled = false;
+    let counter: ReturnType<typeof setInterval> | null = null;
 
     async function start() {
       try {
@@ -181,7 +203,72 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
       });
       apiRef.current = api;
 
-      api.addListener("videoConferenceJoined", () => setJoined(true));
+      /**
+       * The class, as the board sees it. Names come from the room itself
+       * (every few seconds) and from joins, so a hand or a message raised
+       * by someone who arrived before the board still has a name.
+       */
+      const names = new Map<string, string>();
+      const nameOf = (id: string) => names.get(id) ?? "A student";
+      const count = async () => {
+        if (cancelled || !api) return;
+        try {
+          const info = await api.getRoomsInfo();
+          const main = info.rooms?.find((r) => r.isMainRoom) ?? info.rooms?.[0];
+          const ppl = (main?.participants ?? []).filter(Boolean);
+          for (const p of ppl) if (p.id && p.displayName) names.set(p.id, p.displayName);
+          if (!cancelled) setPeople(ppl.filter((p) => p.role !== "moderator").length);
+        } catch {
+          // Not ready, or gone. The next look will do.
+        }
+      };
+
+      api.addListener("videoConferenceJoined", () => {
+        setJoined(true);
+        void count();
+        counter = setInterval(() => void count(), 10000);
+      });
+      api.addListener("videoConferenceLeft", () => {
+        if (counter) clearInterval(counter);
+      });
+      api.addListener("participantJoined", (...args) => {
+        const e = args[0] as { id?: string; displayName?: string } | undefined;
+        if (e?.id && e.displayName) names.set(e.id, e.displayName);
+        void count();
+      });
+      api.addListener("displayNameChange", (...args) => {
+        const e = args[0] as { id?: string; displayname?: string } | undefined;
+        if (e?.id && e.displayname) names.set(e.id, e.displayname);
+      });
+      api.addListener("participantLeft", (...args) => {
+        const e = args[0] as { id?: string } | undefined;
+        if (e?.id) setHands((now) => now.filter((h) => h.id !== e.id));
+        void count();
+      });
+      api.addListener("raiseHandUpdated", (...args) => {
+        const e = args[0] as { id?: string; handRaised?: number | boolean } | undefined;
+        if (!e?.id) return;
+        const id = e.id;
+        if (e.handRaised) {
+          setHands((now) => (now.some((h) => h.id === id) ? now : [...now, { id, name: nameOf(id), allowed: false }]));
+          ping();
+        } else {
+          // Jitsi lowers a hand when its owner unmutes. Someone already let
+          // speak stays on the panel until the teacher taps Done.
+          setHands((now) => now.filter((h) => h.id !== id || h.allowed));
+        }
+      });
+      api.addListener("incomingMessage", (...args) => {
+        const e = args[0] as { from?: string; nick?: string; message?: string; privateMessage?: boolean } | undefined;
+        const text = e?.message?.trim();
+        if (!text) return;
+        const name = e?.nick || (e?.from ? nameOf(e.from) : "A student");
+        setChat((now) => [
+          ...now.slice(-99),
+          { key: `${Date.now()}-${now.length}`, name: e?.privateMessage ? `${name} (to you)` : name, text, mine: false },
+        ]);
+        ping();
+      });
       api.addListener("screenSharingStatusChanged", (...args) => {
         const on = Boolean((args[0] as { on?: boolean } | undefined)?.on);
         setSharing(on);
@@ -193,21 +280,49 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
     void start();
     return () => {
       cancelled = true;
+      if (counter) clearInterval(counter);
       apiRef.current = null;
       pipRef.current?.close();
       api?.dispose();
     };
-  }, [room]);
+  }, [room, ping]);
 
-  // Keep the floating button's words in step with the share.
+  const allow = useCallback((id: string) => {
+    // With moderation on, "ask to unmute" is the approval itself: the server
+    // lets this student's microphone on (the same action as Jitsi's own
+    // "Allow" on a raised hand). The student still taps their mic.
+    apiRef.current?.executeCommand("askToUnmute", id);
+    setHands((now) => now.map((h) => (h.id === id ? { ...h, allowed: true } : h)));
+  }, []);
+  const done = useCallback((id: string) => {
+    // Mute them and take the permission back, so the next answer is asked for
+    // again rather than an open microphone left on for the rest of the class.
+    apiRef.current?.executeCommand("muteRemoteParticipant", id, "audio");
+    apiRef.current?.executeCommand("rejectParticipant", id);
+    setHands((now) => now.filter((h) => h.id !== id));
+  }, []);
+  const send = useCallback((text: string) => {
+    apiRef.current?.executeCommand("sendChatMessage", text);
+    setChat((now) => [...now.slice(-99), { key: `${Date.now()}-me`, name: "Board", text, mine: true }]);
+  }, []);
+
+  // The floating window's copy of the panel: its own root, fed the same state.
   useEffect(() => {
-    const doc = pipRef.current?.document;
-    const b = doc?.getElementById("kids-share");
-    if (b) {
-      b.textContent = sharing ? "■ Stop showing the board" : "▶ Show the board";
-      b.setAttribute("data-on", sharing ? "1" : "0");
-    }
-  }, [sharing, floating]);
+    pipRoot.current?.render(
+      <ClassPanel
+        hands={hands}
+        chat={chat}
+        people={people}
+        sharing={sharing}
+        joined={joined}
+        flash={flash}
+        onShare={can.share ? toggleShare : undefined}
+        onAllow={allow}
+        onDone={done}
+        onSend={send}
+      />,
+    );
+  });
 
   function toggleShare() {
     apiRef.current?.executeCommand("toggleShareScreen");
@@ -217,16 +332,18 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
     const dpip = (window as unknown as { documentPictureInPicture?: DocumentPiP }).documentPictureInPicture;
     if (!dpip) return;
     try {
-      const w = await dpip.requestWindow({ width: 260, height: 96 });
-      w.document.body.innerHTML = `
-        <style>
-          body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#2B1A1C;font:600 16px system-ui,sans-serif}
-          button{width:92%;height:70%;border:0;border-radius:10px;font:inherit;cursor:pointer;background:#fff;color:#7B1E2B}
-          button[data-on="1"]{background:#B22234;color:#fff}
-        </style>
-        <button id="kids-share" data-on="0">▶ Show the board</button>`;
-      w.document.getElementById("kids-share")?.addEventListener("click", toggleShare);
+      const w = await dpip.requestWindow({ width: 340, height: 480 });
+      w.document.title = "KIDS class";
+      w.document.body.style.cssText = "margin:0;height:100vh;background:#2B1A1C";
+      const mount = w.document.createElement("div");
+      mount.style.height = "100%";
+      w.document.body.appendChild(mount);
+      pipRoot.current = createRoot(mount);
       w.addEventListener("pagehide", () => {
+        const r = pipRoot.current;
+        pipRoot.current = null;
+        // Unmounting while React is rendering warns; after this tick it is safe.
+        setTimeout(() => r?.unmount(), 0);
         pipRef.current = null;
         setFloating(false);
       });
@@ -285,7 +402,7 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
               <li>Open your whiteboard app and teach. Students see the board large and you beside it.</li>
               <li>
                 {can.float
-                  ? "Use the floating button to stop or start showing the board from any app."
+                  ? "Open the class panel: it floats over your whiteboard app with hands up, the chat, and the Show/Stop button. Drag it to a corner - students see it too."
                   : "To stop, come back to this page, or use the browser's own Stop sharing bar."}
               </li>
             </ol>
@@ -296,12 +413,29 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
                 onClick={float}
                 className="rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold disabled:opacity-40"
               >
-                {floating ? "Floating button is on" : "Put the button on top of every app"}
+                {floating ? "Class panel is open" : "Open the class panel on top of every app"}
               </button>
             ) : null}
           </>
         )}
       </div>
+
+      {/* The same panel on this page, for a board where nothing can float. */}
+      {joined && !floating ? (
+        <div className="mx-auto mb-3 h-72 w-full max-w-md shrink-0 overflow-hidden rounded-lg">
+          <ClassPanel
+            hands={hands}
+            chat={chat}
+            people={people}
+            sharing={sharing}
+            joined={joined}
+            flash={flash}
+            onAllow={allow}
+            onDone={done}
+            onSend={send}
+          />
+        </div>
+      ) : null}
 
       {/* The room itself, small: it has to exist for the share to run, and
           the teacher can glance at what the class is seeing. */}

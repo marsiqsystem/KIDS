@@ -39,6 +39,40 @@ interface DocumentPiP {
   requestWindow(o: { width: number; height: number }): Promise<Window>;
 }
 
+/**
+ * The class this board joined, kept until the board's pass runs out.
+ *
+ * On an Android board the teacher leaves this page for the Jitsi Meet app to
+ * share the screen; Android then closes Chrome's tab to save memory, and
+ * coming back reloaded the page at "type the code" (7 Dec 2026, the SNL
+ * board). Kept on the board itself, so coming back is straight into the class.
+ */
+const SAVED = "kids-board-join";
+
+function savedJoin(): Joined | null {
+  try {
+    const j = JSON.parse(localStorage.getItem(SAVED) ?? "null") as Joined | null;
+    if (!j?.jwt) return null;
+    const body = j.jwt.split(".")[1]?.replace(/-/g, "+").replace(/_/g, "/") ?? "";
+    const exp = (JSON.parse(atob(body)) as { exp?: number }).exp ?? 0;
+    if (exp * 1000 < Date.now() + 60_000) {
+      localStorage.removeItem(SAVED);
+      return null;
+    }
+    return j;
+  } catch {
+    return null;
+  }
+}
+
+function forgetJoin() {
+  try {
+    localStorage.removeItem(SAVED);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
 export default function BoardClient({ join }: { join: (code: string) => Promise<BoardJoin> }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,14 +80,29 @@ export default function BoardClient({ join }: { join: (code: string) => Promise<
   const [room, setRoom] = useState<Joined | null>(null);
   const [ended, setEnded] = useState(false);
 
+  // After the first render, so the server's page and the board's agree.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const j = savedJoin();
+      if (j) setRoom((now) => now ?? j);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setMessage("");
     try {
       const r = await join(code);
-      if (r.ok) setRoom(r);
-      else setMessage(r.message);
+      if (r.ok) {
+        setRoom(r);
+        try {
+          localStorage.setItem(SAVED, JSON.stringify(r));
+        } catch {
+          // Storage blocked: the board simply asks for a code again.
+        }
+      } else setMessage(r.message);
     } catch {
       setMessage("Could not reach kidskolkata.org. Check the board's internet and try again.");
     } finally {
@@ -83,7 +132,16 @@ export default function BoardClient({ join }: { join: (code: string) => Promise<
     );
   }
 
-  if (room) return <BoardRoom room={room} onEnded={() => setEnded(true)} />;
+  if (room)
+    return (
+      <BoardRoom
+        room={room}
+        onEnded={() => {
+          forgetJoin();
+          setEnded(true);
+        }}
+      />
+    );
 
   return (
     <Page>

@@ -50,6 +50,8 @@ export interface BoardClass {
   id: string;
   title: string;
   room: string;
+  /** Minutes until the class's scheduled end, plus 30 to run over. */
+  minutes_left: number;
 }
 
 /**
@@ -64,7 +66,10 @@ export async function classForBoardCode(typed: string): Promise<BoardClass | nul
   if (code.length !== 6) return null;
 
   const open = (await sql`
-    select id::text, title, room
+    select id::text, title, room,
+           (extract(epoch from greatest(starts_at, started_at)
+                               + make_interval(mins => minutes)
+                               + interval '30 minutes' - now()) / 60)::int as minutes_left
       from admin_classes
      where started_at is not null
        and ended_at is null

@@ -27,7 +27,13 @@ export async function joinBoard(typed: string): Promise<BoardJoin> {
     };
   }
 
-  const jwt = mintToken(c.room, { id: `board-${c.id}`, name: "Board", moderator: true });
+  /**
+   * Good until the class's scheduled end plus half an hour, between 30 and
+   * 180 minutes: on an Android board this pass travels inside a link to the
+   * Jitsi Meet app (BoardClient), and a link is the thing that gets copied.
+   */
+  const minutes = Math.min(180, Math.max(30, Number(c.minutes_left) || 0));
+  const jwt = mintToken(c.room, { id: `board-${c.id}`, name: "Board", moderator: true }, minutes);
   await logAdminEvent("board", "board_joined", undefined, { class_id: c.id });
 
   return { ok: true, domain: liveDomain(), room: c.room, jwt, title: c.title };

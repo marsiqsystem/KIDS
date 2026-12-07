@@ -157,6 +157,7 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
   const [can] = useState(() => ({
     share: Boolean(navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices),
     float: "documentPictureInPicture" in window,
+    android: /Android/i.test(navigator.userAgent),
   }));
 
   useEffect(() => {
@@ -377,7 +378,9 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
       </header>
 
       <div className="flex min-h-0 grow flex-col items-center justify-center gap-5 p-6 text-center">
-        {!can.share ? (
+        {!can.share && can.android ? (
+          <JitsiAppShare room={room} />
+        ) : !can.share ? (
           <p className="max-w-lg text-base text-[#ffb4b4]">
             This browser cannot share the board&apos;s screen. Open kidskolkata.org/board in Chrome or
             Edge on the board&apos;s computer side.
@@ -443,6 +446,56 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
         <div ref={box} className="absolute inset-0" />
       </div>
     </main>
+  );
+}
+
+/**
+ * An Android board: share through the Jitsi Meet app.
+ *
+ * Chrome on Android cannot share a screen from a web page at all (there is no
+ * getDisplayMedia there), and most classroom boards are Android with no PC
+ * inside (7 Dec 2026, the teacher's board). The free Jitsi Meet app can: this
+ * hands it the same room and the board's own pass, so it joins as "Board",
+ * a moderator who may share.
+ *
+ * This page stays in the class too (silent), because it is what shows the
+ * teacher the hands and the chat. Two "Board"s in the participants list is
+ * the price; students' screens pin whichever one is sharing.
+ *
+ * The app plays the class sound. The board's volume must be zero, or the
+ * teacher's phone hears it and every student gets an echo.
+ */
+function JitsiAppShare({ room }: { room: Joined }) {
+  const path = `${room.domain}/${encodeURIComponent(room.room)}?jwt=${encodeURIComponent(room.jwt)}`;
+  const store = "https://play.google.com/store/apps/details?id=org.jitsi.meet";
+  // Chrome's intent link: opens the app if installed, the Play Store if not.
+  const intent = `intent://${path}#Intent;scheme=org.jitsi.meet;package=org.jitsi.meet;S.browser_fallback_url=${encodeURIComponent(store)};end`;
+
+  return (
+    <>
+      <a
+        href={intent}
+        className="rounded-2xl bg-white px-10 py-6 text-2xl font-bold text-[#7B1E2B] shadow-lg"
+      >
+        ▶ Show the board, using the Jitsi Meet app
+      </a>
+      <ol className="max-w-xl list-decimal space-y-1 pl-6 text-left text-sm text-white/80">
+        <li>
+          <strong>Turn the board&apos;s volume to zero</strong> first, or students hear an echo.
+        </li>
+        <li>
+          Tap the button. The first time, it opens the Play Store: install <strong>Jitsi Meet</strong>,
+          come back here and tap again.
+        </li>
+        <li>
+          In Jitsi Meet, turn the <strong>microphone and camera off</strong>, then join.
+        </li>
+        <li>
+          Tap <strong>⋯</strong> → <strong>Start screen sharing</strong> → <strong>Start now</strong>.
+        </li>
+        <li>Open your whiteboard app and teach. Come back to this page to see hands up and the chat.</li>
+      </ol>
+    </>
   );
 }
 

@@ -410,7 +410,14 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
         </span>
       </header>
 
-      <div className="flex min-h-0 grow flex-col items-center justify-center gap-5 p-6 text-center">
+      {/* The page scrolls INSIDE this box, never the document: on the board
+          the content was taller than the screen and centred, so its top was
+          cut off with no way up, and pulling down on the page reloaded it
+          (7 Dec 2026). `overscroll-contain` stops that pull-to-refresh.
+          On a wide board: the steps left, the class panel and room right. */}
+      <div className="min-h-0 grow overflow-y-auto overscroll-contain">
+      <div className="mx-auto grid max-w-6xl items-start gap-6 p-6 lg:grid-cols-[1fr_400px]">
+      <div className="flex flex-col items-center gap-5 text-center">
         {/* Not only when the browser SAYS Android: a smart board's Chrome
             often runs as "desktop site" and hides it (7 Dec 2026), and then
             the teacher was told only that sharing is impossible. */}
@@ -468,9 +475,10 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
         )}
       </div>
 
+      <div className="flex flex-col items-center gap-4">
       {/* The same panel on this page, for a board where nothing can float. */}
       {joined && !floating ? (
-        <div className="mx-auto mb-3 h-72 w-full max-w-md shrink-0 overflow-hidden rounded-lg">
+        <div className="h-[26rem] w-full max-w-md shrink-0 overflow-hidden rounded-lg">
           <ClassPanel
             hands={hands}
             chat={chat}
@@ -487,8 +495,11 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
 
       {/* The room itself, small: it has to exist for the share to run, and
           the teacher can glance at what the class is seeing. */}
-      <div className="relative mx-auto mb-4 h-40 w-72 shrink-0 overflow-hidden rounded-lg border border-white/20 [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0">
+      <div className="relative h-40 w-72 shrink-0 overflow-hidden rounded-lg border border-white/20 [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0">
         <div ref={box} className="absolute inset-0" />
+      </div>
+      </div>
+      </div>
       </div>
     </main>
   );

@@ -116,7 +116,7 @@ export default function JitsiRoom({
    * above the room, which never covers anything. Tapping it opens the
    * participants list, where "Allow" is.
    */
-  const [hands, setHands] = useState<{ id: string; name: string }[]>([]);
+  const [hands, setHands] = useState<{ id: string; name: string; mic?: boolean; cam?: boolean }[]>([]);
   /**
    * A student's phone held upright while someone shares a screen: the board
    * is a landscape picture in a portrait box, a thin strip in the middle
@@ -472,15 +472,49 @@ export default function JitsiRoom({
               </>
             )}
           </span>
-          {hands.length > 0 ? (
+          {/* Each hand with its own Allow buttons, right here. In Jitsi a
+              raised hand on a tile cannot be clicked; allowing is three taps
+              deep in the participants list, and teachers did not find it
+              (7 Dec 2026). The same approvals Jitsi's own Allow sends. */}
+          {hands.slice(0, 3).map((h) => (
+            <span
+              key={h.id}
+              className="flex min-w-0 shrink items-center gap-1 rounded bg-[#C9A227] py-0.5 pl-1.5 pr-0.5 font-semibold text-[#1c1c1c]"
+            >
+              <span className="min-w-0 truncate">✋ {h.name}</span>
+              <button
+                type="button"
+                disabled={h.mic}
+                onClick={() => {
+                  apiRef.current?.executeCommand("askToUnmute", h.id);
+                  setHands((now) => now.map((x) => (x.id === h.id ? { ...x, mic: true } : x)));
+                }}
+                className="shrink-0 rounded bg-[#7B1E2B] px-1.5 text-white disabled:bg-[#1f5f3a]"
+                title="Let them unmute"
+              >
+                {h.mic ? "🎤 ✓" : "🎤 Allow"}
+              </button>
+              <button
+                type="button"
+                disabled={h.cam}
+                onClick={() => {
+                  apiRef.current?.executeCommand("approveVideo", h.id);
+                  setHands((now) => now.map((x) => (x.id === h.id ? { ...x, cam: true } : x)));
+                }}
+                className="shrink-0 rounded bg-[#7B1E2B] px-1.5 text-white disabled:bg-[#1f5f3a]"
+                title="Let them turn the camera on"
+              >
+                {h.cam ? "📷 ✓" : "📷"}
+              </button>
+            </span>
+          ))}
+          {hands.length > 3 ? (
             <button
               type="button"
               onClick={() => apiRef.current?.executeCommand("toggleParticipantsPane", true)}
-              className="min-w-0 shrink truncate rounded bg-[#C9A227] px-1.5 py-0.5 font-semibold text-[#1c1c1c]"
-              title="Open the participants list to allow them"
+              className="shrink-0 rounded bg-[#C9A227] px-1.5 py-0.5 font-semibold text-[#1c1c1c]"
             >
-              ✋ {hands.length > 1 ? `${hands.length}: ` : ""}
-              {hands.map((h) => h.name).join(", ")}
+              +{hands.length - 3} more
             </button>
           ) : null}
           {recording !== null ? (

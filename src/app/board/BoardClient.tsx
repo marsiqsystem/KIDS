@@ -141,6 +141,19 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
   const [people, setPeople] = useState(0);
   const [flash, setFlash] = useState(false);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * Alerts over other apps, for an Android board (see public/board-sw.js).
+   * Only sent while this page is NOT on screen: the panel already shows it.
+   */
+  const alertsRef = useRef<ServiceWorkerRegistration | null>(null);
+  const [alerts, setAlerts] = useState<"off" | "on" | "refused">("off");
+  const tell = useCallback((tag: string, title: string, body: string) => {
+    const reg = alertsRef.current;
+    if (!reg || !document.hidden) return;
+    void reg
+      .showNotification(title, { body, tag, renotify: true, silent: true, icon: "/android-chrome-192x192.png" } as NotificationOptions)
+      .catch(() => {});
+  }, []);
   const ping = useCallback(() => {
     setFlash(true);
     if (flashTimer.current) clearTimeout(flashTimer.current);
@@ -253,6 +266,7 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
         if (e.handRaised) {
           setHands((now) => (now.some((h) => h.id === id) ? now : [...now, { id, name: nameOf(id), allowed: false }]));
           ping();
+          tell(`hand-${id}`, `✋ ${nameOf(id)}`, "Wants to speak. Tap to open the board page.");
         } else {
           // Jitsi lowers a hand when its owner unmutes. Someone already let
           // speak stays on the panel until the teacher taps Done.
@@ -269,6 +283,7 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
           { key: `${Date.now()}-${now.length}`, name: e?.privateMessage ? `${name} (to you)` : name, text, mine: false },
         ]);
         ping();
+        tell(`chat-${Date.now()}`, `💬 ${name}`, text);
       });
       api.addListener("screenSharingStatusChanged", (...args) => {
         const on = Boolean((args[0] as { on?: boolean } | undefined)?.on);
@@ -286,7 +301,26 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
       pipRef.current?.close();
       api?.dispose();
     };
-  }, [room, ping]);
+  }, [room, ping, tell]);
+
+  async function turnOnAlerts() {
+    try {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) return setAlerts("refused");
+      const ok = await Notification.requestPermission();
+      if (ok !== "granted") return setAlerts("refused");
+      const reg = await navigator.serviceWorker.register("/board-sw.js", { scope: "/board" });
+      await navigator.serviceWorker.ready;
+      alertsRef.current = reg;
+      setAlerts("on");
+      await reg.showNotification("KIDS board alerts are on", {
+        body: "Hands up and student messages will show here, over any app.",
+        tag: "alerts-on",
+        silent: true,
+      });
+    } catch {
+      setAlerts("refused");
+    }
+  }
 
   const allow = useCallback((id: string) => {
     // With moderation on, "ask to unmute" is the approval itself: the server
@@ -379,7 +413,21 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
 
       <div className="flex min-h-0 grow flex-col items-center justify-center gap-5 p-6 text-center">
         {!can.share && can.android ? (
-          <JitsiAppShare room={room} />
+          <>
+            <JitsiAppShare room={room} />
+            <button
+              type="button"
+              disabled={!joined || alerts === "on"}
+              onClick={turnOnAlerts}
+              className="rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold disabled:opacity-60"
+            >
+              {alerts === "on"
+                ? "✓ Alerts on: hands and messages show over your whiteboard"
+                : alerts === "refused"
+                  ? "Alerts were blocked. Allow notifications for this site in Chrome, then tap again"
+                  : "🔔 Show hands and messages over the whiteboard"}
+            </button>
+          </>
         ) : !can.share ? (
           <p className="max-w-lg text-base text-[#ffb4b4]">
             This browser cannot share the board&apos;s screen. Open kidskolkata.org/board in Chrome or
@@ -493,7 +541,11 @@ function JitsiAppShare({ room }: { room: Joined }) {
         <li>
           Tap <strong>⋯</strong> → <strong>Start screen sharing</strong> → <strong>Start now</strong>.
         </li>
-        <li>Open your whiteboard app and teach. Come back to this page to see hands up and the chat.</li>
+        <li>
+          Tap <strong>🔔 Show hands and messages</strong> below, and allow. Then open your whiteboard
+          app and teach: a hand or a message drops down from the top; tap it to come back here and let
+          them speak.
+        </li>
       </ol>
     </>
   );

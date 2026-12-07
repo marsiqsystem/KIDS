@@ -321,13 +321,15 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
         if (!e?.id) return;
         const id = e.id;
         if (e.handRaised) {
-          setHands((now) => (now.some((h) => h.id === id) ? now : [...now, { id, name: nameOf(id), allowed: false }]));
+          setHands((now) =>
+            now.some((h) => h.id === id) ? now : [...now, { id, name: nameOf(id), mic: false, cam: false }],
+          );
           ping();
           tell(`hand-${id}`, `✋ ${nameOf(id)}`, "Wants to speak. Tap to open the board page.");
         } else {
           // Jitsi lowers a hand when its owner unmutes. Someone already let
           // speak stays on the panel until the teacher taps Done.
-          setHands((now) => now.filter((h) => h.id !== id || h.allowed));
+          setHands((now) => now.filter((h) => h.id !== id || h.mic || h.cam));
         }
       });
       api.addListener("incomingMessage", (...args) => {
@@ -379,18 +381,21 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
     }
   }
 
-  const allow = useCallback((id: string) => {
-    // With moderation on, "ask to unmute" is the approval itself: the server
-    // lets this student's microphone on (the same action as Jitsi's own
-    // "Allow" on a raised hand). The student still taps their mic.
-    apiRef.current?.executeCommand("askToUnmute", id);
-    setHands((now) => now.map((h) => (h.id === id ? { ...h, allowed: true } : h)));
+  const allow = useCallback((id: string, what: "mic" | "cam") => {
+    // With moderation on, these ARE the approvals: "ask to unmute" lets the
+    // student's microphone on, "approve video" their camera - the same as
+    // Jitsi's own "Allow" buttons (checked in the server's bundle). The board
+    // is a moderator, so it may. The student still taps their own mic/camera.
+    apiRef.current?.executeCommand(what === "mic" ? "askToUnmute" : "approveVideo", id);
+    setHands((now) => now.map((h) => (h.id === id ? { ...h, [what]: true } : h)));
   }, []);
   const done = useCallback((id: string) => {
     // Mute them and take the permission back, so the next answer is asked for
     // again rather than an open microphone left on for the rest of the class.
     apiRef.current?.executeCommand("muteRemoteParticipant", id, "audio");
+    apiRef.current?.executeCommand("muteRemoteParticipant", id, "video");
     apiRef.current?.executeCommand("rejectParticipant", id);
+    apiRef.current?.executeCommand("rejectParticipant", id, "video");
     setHands((now) => now.filter((h) => h.id !== id));
   }, []);
   const send = useCallback((text: string) => {

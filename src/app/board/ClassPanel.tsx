@@ -25,8 +25,10 @@ import { useState } from "react";
 export interface Hand {
   id: string;
   name: string;
-  /** Allowed to speak: the server lets their microphone on. */
-  allowed: boolean;
+  /** The server lets their microphone on. */
+  mic: boolean;
+  /** The server lets their camera on. */
+  cam: boolean;
 }
 
 export interface ChatLine {
@@ -56,13 +58,13 @@ export default function ClassPanel({
   /** Something new arrived: the panel lights up for a few seconds. */
   flash: boolean;
   onShare?: () => void;
-  onAllow: (id: string) => void;
+  onAllow: (id: string, what: "mic" | "cam") => void;
   onDone: (id: string) => void;
   onSend: (text: string) => void;
 }) {
   const [text, setText] = useState("");
-  const waiting = hands.filter((h) => !h.allowed);
-  const speaking = hands.filter((h) => h.allowed);
+  const waiting = hands.filter((h) => !h.mic && !h.cam);
+  const speaking = hands.filter((h) => h.mic || h.cam);
   const last = chat.slice(-30);
 
   return (
@@ -86,15 +88,31 @@ export default function ClassPanel({
         {waiting.map((h) => (
           <div key={h.id} className="kp-row kp-row--hand">
             <span className="kp-name">{h.name}</span>
-            <button type="button" className="kp-btn kp-btn--go" onClick={() => onAllow(h.id)}>
-              Let speak
+            <button type="button" className="kp-btn kp-btn--go" onClick={() => onAllow(h.id, "mic")} title="Let them unmute">
+              🎤 Mic
+            </button>
+            <button type="button" className="kp-btn kp-btn--go" onClick={() => onAllow(h.id, "cam")} title="Let them turn the camera on">
+              📷 Camera
             </button>
           </div>
         ))}
         {speaking.map((h) => (
           <div key={h.id} className="kp-row kp-row--live">
-            <span className="kp-name">🎤 {h.name}</span>
-            <button type="button" className="kp-btn" onClick={() => onDone(h.id)}>
+            <span className="kp-name">
+              {h.mic ? "🎤" : ""}
+              {h.cam ? "📷" : ""} {h.name}
+            </span>
+            {!h.mic ? (
+              <button type="button" className="kp-btn kp-btn--go" onClick={() => onAllow(h.id, "mic")}>
+                + Mic
+              </button>
+            ) : null}
+            {!h.cam ? (
+              <button type="button" className="kp-btn kp-btn--go" onClick={() => onAllow(h.id, "cam")}>
+                + Camera
+              </button>
+            ) : null}
+            <button type="button" className="kp-btn" onClick={() => onDone(h.id)} title="Mute them and take the permission back">
               Done
             </button>
           </div>
@@ -152,7 +170,7 @@ const CSS = `
 .kp-row--hand{background:#C9A227;color:#1c1c1c;font-weight:700}
 .kp-row--live{background:#1f5f3a}
 .kp-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kp-btn{border:0;border-radius:8px;padding:8px 12px;font:600 14px system-ui,sans-serif;background:rgba(255,255,255,.9);color:#2B1A1C;cursor:pointer;flex:none}
+.kp-btn{border:0;border-radius:8px;padding:8px 10px;font:600 14px system-ui,sans-serif;background:rgba(255,255,255,.9);color:#2B1A1C;cursor:pointer;flex:none}
 .kp-btn--go{background:#7B1E2B;color:#fff}
 .kp-btn:disabled{opacity:.4}
 .kp-chat{flex:1;min-height:60px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}

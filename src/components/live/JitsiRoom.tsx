@@ -20,6 +20,14 @@ interface JitsiApi {
   addListener(event: string, handler: (...args: unknown[]) => void): void;
   executeCommand(command: string, ...args: unknown[]): void;
   isModerationOn(mediaType: string): Promise<boolean>;
+  getRoomsInfo(): Promise<{ rooms?: { isMainRoom?: boolean; participants?: RoomParticipant[] }[] }>;
+}
+
+interface RoomParticipant {
+  id: string;
+  displayName?: string;
+  role?: string;
+  videoMuted?: boolean;
 }
 
 declare global {
@@ -38,6 +46,7 @@ export default function JitsiRoom({
   onLeave,
   onEndClass,
   record = false,
+  teacherNames = [],
 }: {
   domain: string;
   room: string;
@@ -69,6 +78,11 @@ export default function JitsiRoom({
    * tell the teacher "recording failed" at the start of every lesson.
    */
   record?: boolean;
+  /**
+   * The class's teachers, as they join (classTeacherNames). Whichever is in
+   * the room is pinned on this screen; see `followTeacher`.
+   */
+  teacherNames?: string[];
 }) {
   const box = useRef<HTMLDivElement>(null);
   const apiRef = useRef<JitsiApi | null>(null);
@@ -92,6 +106,19 @@ export default function JitsiRoom({
   const [moderated, setModerated] = useState<boolean | null>(null);
   // null: not asked for. "starting" until Jibri answers, then on/off.
   const [recording, setRecording] = useState<null | "starting" | "on" | "off">(null);
+  /**
+   * Raised hands, on the teacher's strip rather than Jitsi's pop-up.
+   *
+   * Jitsi's raised-hand notice comes up from the bottom of a phone and lies
+   * over the toolbar - mic, hang up, the participants button - for as long
+   * as hands stay up (7 Dec 2026, a teacher's phone with 22 in the room). So
+   * it is switched off for moderators below, and the names go in the strip
+   * above the room, which never covers anything. Tapping it opens the
+   * participants list, where "Allow" is.
+   */
+  const [hands, setHands] = useState<{ id: string; name: string }[]>([]);
+  // Joined as a string so the room effect does not restart on a new array.
+  const teachersKey = teacherNames.join("\n");
 
   useEffect(() => {
     let api: JitsiApi | null = null;
@@ -162,6 +189,38 @@ export default function JitsiRoom({
            * showing" (6 Dec 2026). Students keep the default.
            */
           ...(moderator ? { toolbarConfig: { alwaysVisible: true } } : {}),
+          /**
+           * No strip of thumbnails, on any screen (7 Dec 2026).
+           *
+           * On an upright phone Jitsi gives half the width to a column of
+           * tiles - thirty students with cameras off, initials in circles -
+           * and it cannot be swiped away. The class is the teacher and the
+           * board; `followTeacher` keeps that on the big picture. The teacher
+           * still has the tile-view button to see everybody at once, and the
+           * participants list for hands.
+           */
+          filmstrip: { disabled: true },
+          // A student has nothing to gain from a grid of blank tiles.
+          ...(moderator ? {} : { disableTileView: true }),
+          /**
+           * Pop-ups that come up from the bottom and sit on the toolbar.
+           * "X joined the meeting" once per child is thirty of them at the
+           * start of every class, on every screen. Keys checked against the
+           * server's own bundle (Jitsi 2.0.11146, app.bundle v=9644) - a wrong
+           * key is ignored in silence. What a student MUST still see stays:
+           * "you may unmute", "muted by the moderator".
+           */
+          disabledNotifications: [
+            "notify.connectedOneMember",
+            "notify.connectedTwoMembers",
+            "notify.connectedThreePlusMembers",
+            "notify.leftOneMember",
+            "notify.leftTwoMembers",
+            "notify.leftThreePlusMembers",
+            "notify.moderator",
+            // The teacher's raised-hand notice moves to our strip (`hands`).
+            ...(moderator ? ["notify.raisedHand"] : []),
+          ],
         },
         interfaceConfigOverwrite: {
           /**
@@ -185,7 +244,7 @@ export default function JitsiRoom({
                 "participants-pane", "tileview", "settings", "mute-everyone",
                 "mute-video-everyone", "security", "hangup",
               ]
-            : ["microphone", "camera", "chat", "raisehand", "tileview", "hangup"],
+            : ["microphone", "camera", "chat", "raisehand", "hangup"],
         },
       });
 
@@ -276,6 +335,35 @@ export default function JitsiRoom({
         });
       }
 
+      followTeacher(api, teachersKey ? teachersKey.split("\n") : [], () => cancelled);
+
+      if (moderator) {
+        const names = new Map<string, string>();
+        const nameOf = (id: string) => names.get(id) ?? "A student";
+        api.addListener("participantJoined", (...args) => {
+          const e = args[0] as { id?: string; displayName?: string } | undefined;
+          if (e?.id) names.set(e.id, e.displayName || "A student");
+        });
+        api.addListener("displayNameChange", (...args) => {
+          const e = args[0] as { id?: string; displayname?: string } | undefined;
+          if (e?.id && e.displayname) names.set(e.id, e.displayname);
+        });
+        api.addListener("raiseHandUpdated", (...args) => {
+          const e = args[0] as { id?: string; handRaised?: number | boolean } | undefined;
+          if (!e?.id) return;
+          const id = e.id;
+          setHands((now) =>
+            e.handRaised
+              ? now.some((h) => h.id === id) ? now : [...now, { id, name: nameOf(id) }]
+              : now.filter((h) => h.id !== id),
+          );
+        });
+        api.addListener("participantLeft", (...args) => {
+          const e = args[0] as { id?: string } | undefined;
+          if (e?.id) setHands((now) => now.filter((h) => h.id !== e.id));
+        });
+      }
+
       if (onLeave) {
         api.addListener("readyToClose", () => {
           window.location.href = onLeave;
@@ -293,7 +381,7 @@ export default function JitsiRoom({
       // player learned the same lesson about tearing down on the way out.
       api?.dispose();
     };
-  }, [domain, room, jwt, displayName, subject, moderator, onLeave, record]);
+  }, [domain, room, jwt, displayName, subject, moderator, onLeave, record, teachersKey]);
 
   if (failed) {
     return (
@@ -343,7 +431,7 @@ export default function JitsiRoom({
           is), Jitsi's top bar and the participants panel's close button -
           a teacher reaching to pin a tile was tapping "End the class". One
           line now, short words on a phone, the long ones from `sm` up. */}
-      {moderator && (moderated !== null || onEndClass || recording !== null) ? (
+      {moderator && (moderated !== null || onEndClass || recording !== null || hands.length > 0) ? (
         <div
           className={`flex shrink-0 items-center gap-3 whitespace-nowrap px-3 py-1 text-[11px] ${
             moderated === false ? "bg-[#6b3f3f] text-white" : "bg-[#1c1c1c] text-white/75"
@@ -364,6 +452,17 @@ export default function JitsiRoom({
               </>
             )}
           </span>
+          {hands.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => apiRef.current?.executeCommand("toggleParticipantsPane", true)}
+              className="min-w-0 shrink truncate rounded bg-[#C9A227] px-1.5 py-0.5 font-semibold text-[#1c1c1c]"
+              title="Open the participants list to allow them"
+            >
+              ✋ {hands.length > 1 ? `${hands.length}: ` : ""}
+              {hands.map((h) => h.name).join(", ")}
+            </button>
+          ) : null}
           {recording !== null ? (
             <span
               className={`ml-auto shrink-0 ${recording === "off" ? "rounded bg-[#6b3f3f] px-1.5 font-semibold text-white" : ""}`}
@@ -430,6 +529,102 @@ export default function JitsiRoom({
       </div>
     </div>
   );
+}
+
+/**
+ * Keep the teacher on the big picture, on every screen in the room.
+ *
+ * Until 7 Dec 2026 a phone showed whoever Jitsi chose, beside a column of
+ * blank tiles, and only someone who knew to tap a tile's pin got the teacher;
+ * students never did. Now, every few seconds and whenever someone comes or
+ * goes, the room is read and the right person pinned:
+ *
+ *   1. A shared screen - the smart board (BoardClient), or a teacher's
+ *      laptop showing slides. The writing is the lesson. Pinned as the
+ *      SCREEN ("desktop"): pinning the board's own id would show its camera,
+ *      which is off. Never your own share - that is a hall of mirrors.
+ *   2. One of the class's teachers, by name - camera on preferred. On the
+ *      teacher's own screen that is themselves, which is the view of their
+ *      board they need.
+ *   3. Failing both, another moderator with a camera on.
+ *
+ * A pin is only sent when the answer CHANGES, so someone who taps another tile
+ * keeps it until a teacher or the board arrives or leaves. Nothing is pinned
+ * while the teacher has tile view on: pinning would throw them out of it.
+ */
+function followTeacher(api: JitsiApi, teachers: string[], gone: () => boolean): void {
+  const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
+  const wanted = new Set(teachers.map(norm));
+  let pinned: string | null = null;
+  let tiles = false;
+  let me: string | null = null;
+  // Who is sharing a screen right now, from Jitsi's own event.
+  let sharing: string[] = [];
+  const soon = () => setTimeout(() => void look(), 1500);
+  let timer: ReturnType<typeof setInterval> | null = null;
+
+  const look = async () => {
+    if (gone()) {
+      if (timer) clearInterval(timer);
+      return;
+    }
+    if (tiles) return;
+    let people: RoomParticipant[] = [];
+    try {
+      const info = await api.getRoomsInfo();
+      const main = info.rooms?.find((r) => r.isMainRoom) ?? info.rooms?.[0];
+      people = (main?.participants ?? []).filter(Boolean);
+    } catch {
+      return;
+    }
+    const here = new Set(people.map((p) => p.id));
+    const screens = sharing.filter((id) => id !== me && here.has(id));
+    // The board's share before a teacher's, if both are up.
+    const board = people.find((p) => norm(p.displayName) === "board" && screens.includes(p.id));
+    const screen = board?.id ?? screens[0];
+    if (screen) {
+      const key = `${screen}:desktop`;
+      if (key === pinned || gone()) return;
+      pinned = key;
+      api.executeCommand("pinParticipant", screen, "desktop");
+      return;
+    }
+
+    const camOn = (p: RoomParticipant) => p.videoMuted !== true;
+    const teacher = people.filter((p) => wanted.has(norm(p.displayName)));
+    const target =
+      teacher.find(camOn) ??
+      teacher[0] ??
+      people.find((p) => p.id !== me && p.role === "moderator" && p.videoMuted === false);
+    if (!target || target.id === pinned || gone()) return;
+    pinned = target.id;
+    api.executeCommand("pinParticipant", target.id);
+  };
+
+  api.addListener("contentSharingParticipantsChanged", (...args) => {
+    const e = args[0] as { data?: unknown } | undefined;
+    sharing = Array.isArray(e?.data) ? (e.data as unknown[]).map(String) : [];
+    soon();
+  });
+
+  api.addListener("tileViewChanged", (...args) => {
+    const e = args[0] as { enabled?: boolean } | undefined;
+    tiles = Boolean(e?.enabled);
+    // Back out of tile view: put the teacher back, even if unchanged.
+    if (!tiles) {
+      pinned = null;
+      void look();
+    }
+  });
+  api.addListener("videoConferenceJoined", (...args) => {
+    const e = args[0] as { id?: string } | undefined;
+    me = e?.id ?? null;
+    soon();
+    timer = setInterval(() => void look(), 5000);
+  });
+  api.addListener("participantJoined", soon);
+  api.addListener("participantLeft", soon);
+  api.addListener("displayNameChange", soon);
 }
 
 /** Load a script once, and resolve on the copy already loading if there is one. */

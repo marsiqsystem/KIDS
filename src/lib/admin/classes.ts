@@ -173,6 +173,26 @@ export async function findClass(id: string): Promise<LiveClass | null> {
   return rows[0] ?? null;
 }
 
+/**
+ * The names the class's teachers join the room under: the batch's teachers'
+ * full names, exactly as the teacher page hands them to Jitsi.
+ *
+ * Every screen in the room pins whichever of these is present (7 Dec 2026),
+ * so a student never has to find the teacher among thirty blank tiles. By
+ * name, because a Jitsi participant carries no staff id another client can
+ * read; and not "any moderator", because the office and admins sit in
+ * classes as moderators too.
+ */
+export async function classTeacherNames(batchId: string): Promise<string[]> {
+  const rows = (await sql`
+    select s.full_name
+      from admin_batch_teachers t
+      join admin_staff s on s.staff_id = t.staff_id
+     where t.batch_id = ${batchId}::bigint and t.removed_at is null
+  `) as { full_name: string }[];
+  return rows.map((r) => r.full_name);
+}
+
 /** Whether this member of staff takes this batch. Admins are not checked here. */
 export async function teachesBatch(staffId: string, batchId: string): Promise<boolean> {
   const rows = (await sql`

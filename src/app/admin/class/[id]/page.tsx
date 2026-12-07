@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { currentStaff } from "@/lib/admin/session";
-import { findClass, noteTokenIssued, teachesBatch } from "@/lib/admin/classes";
+import { classTeacherNames, findClass, noteTokenIssued, teachesBatch } from "@/lib/admin/classes";
 import { liveConfigured, liveDomain, mintToken, recordingConfigured } from "@/lib/live/jitsi";
 import JitsiRoom from "@/components/live/JitsiRoom";
 import FullscreenButton from "@/components/live/FullscreenButton";
@@ -81,6 +81,7 @@ export default async function TeacherRoom({ params }: { params: Promise<{ id: st
     moderator: true,
   });
   await noteTokenIssued(live.id, { staffId: staff.staff_id, moderator: true });
+  const teachers = await classTeacherNames(live.batch_id);
 
   return (
     /* h-dvh, not h-screen. 100vh on a phone counts the strip behind the
@@ -114,6 +115,7 @@ export default async function TeacherRoom({ params }: { params: Promise<{ id: st
           displayName={staff.full_name}
           subject={live.title}
           moderator
+          teacherNames={teachers}
           record={recordingConfigured()}
           onLeave="/admin?tab=classes"
           /* Finishing the lesson happens where the lesson is. Before this, a

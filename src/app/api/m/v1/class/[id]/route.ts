@@ -1,5 +1,5 @@
 import { json, mobileStudent } from "@/lib/app/mobile-api";
-import { canStudentJoin, findClass, noteTokenIssued } from "@/lib/admin/classes";
+import { canStudentJoin, classTeacherNames, findClass, noteTokenIssued } from "@/lib/admin/classes";
 import { recordingsForClass } from "@/lib/admin/recordings";
 import { drivePlayerUrl } from "@/lib/drive";
 import { liveConfigured, liveDomain, mintToken } from "@/lib/live/jitsi";
@@ -17,7 +17,9 @@ export const dynamic = "force-dynamic";
  *   live          { domain, room, jwt, name } — the token minted here, for
  *                 this child and this room, exactly as the website mints it,
  *                 and handed to the app's own room screen. It is never in an
- *                 address anyone could forward.
+ *                 address anyone could forward. `teachers` are the names
+ *                 the room pins (classTeacherNames); an app older than OTA
+ *                 7 Dec 2026 ignores them.
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { student, refuse } = await mobileStudent();
@@ -57,5 +59,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     room: live.room,
     jwt,
     name: student.name,
+    teachers: await classTeacherNames(live.batch_id),
   });
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarX, CircleCheck, Hourglass, Unlink, Users, Wrench } from "lucide-react";
 import { requireStudent } from "@/lib/app/gate";
-import { canStudentJoin, findClass, noteTokenIssued, type JoinRefusal } from "@/lib/admin/classes";
+import { canStudentJoin, classTeacherNames, findClass, noteTokenIssued, type JoinRefusal } from "@/lib/admin/classes";
 import { recordingsForClass } from "@/lib/admin/recordings";
 import { drivePlayerUrl } from "@/lib/drive";
 import { liveConfigured, liveDomain, mintToken } from "@/lib/live/jitsi";
@@ -52,6 +52,7 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
     moderator: false,
   });
   await noteTokenIssued(live.id, { uid: student.uid, moderator: false });
+  const teachers = await classTeacherNames(live.batch_id);
 
   return (
     <div className="cls-live">
@@ -67,6 +68,7 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
           jwt={token}
           displayName={student.name}
           moderator={false}
+          teacherNames={teachers}
           onLeave="/app"
         />
       </div>

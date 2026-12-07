@@ -25,7 +25,7 @@ type ClassModel =
   | { state: "refused"; why: "not-found" | "cancelled" | "not-started" | "not-in-batch" }
   | { state: "recorded"; title: string; subject: string | null; startsAt: string; parts: { id: string; url: string }[] }
   | { state: "unconfigured"; title: string }
-  | { state: "live"; title: string; subject: string | null; domain: string; room: string; jwt: string; name: string };
+  | { state: "live"; title: string; subject: string | null; domain: string; room: string; jwt: string; name: string; teachers?: string[] };
 
 export default function ClassScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -87,6 +87,21 @@ function roomHtml(m: Extract<ClassModel, { state: "live" }>): string {
       disableDeepLinking: true,
       disableThirdPartyRequests: true,
       disableInviteFunctions: true,
+      // 7 Dec 2026, as JitsiRoom.tsx: no column of blank student tiles taking
+      // half an upright phone (it could not be swiped away), no grid, and no
+      // "X joined the meeting" pop-ups lying on the toolbar. The ones a child
+      // must see ("you may unmute") stay.
+      filmstrip: { disabled: true },
+      disableTileView: true,
+      disabledNotifications: [
+        "notify.connectedOneMember",
+        "notify.connectedTwoMembers",
+        "notify.connectedThreePlusMembers",
+        "notify.leftOneMember",
+        "notify.leftTwoMembers",
+        "notify.leftThreePlusMembers",
+        "notify.moderator",
+      ],
     },
     interfaceConfigOverwrite: {
       // Whole picture, never cropped: a sideways board on an upright phone
@@ -95,7 +110,7 @@ function roomHtml(m: Extract<ClassModel, { state: "live" }>): string {
       MOBILE_APP_PROMO: false,
       SHOW_JITSI_WATERMARK: false,
       SHOW_CHROME_EXTENSION_BANNER: false,
-      TOOLBAR_BUTTONS: ["microphone", "camera", "chat", "raisehand", "tileview", "hangup"],
+      TOOLBAR_BUTTONS: ["microphone", "camera", "chat", "raisehand", "hangup"],
     },
   };
   // The page says what it is doing, so a black box is never the failure: a
@@ -113,7 +128,35 @@ s.onload=function(){
   var o=${scriptJson(options)};o.parentNode=document.getElementById('box');
   var api=new JitsiMeetExternalAPI(${scriptJson(m.domain)},o);say('');
   api.addListener('readyToClose',function(){post({type:'left'})});
+  follow(api,${scriptJson(m.teachers ?? [])});
 };
+// Keep the teacher on the big picture: followTeacher in the website's
+// JitsiRoom.tsx, the same rules - a shared screen (the smart board) first, as
+// the screen; else a teacher by name, camera on preferred; else a moderator
+// with a camera on. A pin is sent only when the answer changes.
+function follow(api,teachers){
+  var norm=function(x){return String(x||'').trim().toLowerCase()};
+  var want=teachers.map(norm),pinned=null,me=null,sharing=[];
+  var look=function(){
+    api.getRoomsInfo().then(function(info){
+      var rooms=(info&&info.rooms)||[],main=rooms.filter(function(r){return r.isMainRoom})[0]||rooms[0];
+      var ppl=((main&&main.participants)||[]).filter(Boolean),ids=ppl.map(function(p){return p.id});
+      var scr=sharing.filter(function(id){return id!==me&&ids.indexOf(id)>=0});
+      var board=ppl.filter(function(p){return norm(p.displayName)==='board'&&scr.indexOf(p.id)>=0})[0];
+      var screen=board?board.id:scr[0];
+      if(screen){if(pinned!==screen+':desktop'){pinned=screen+':desktop';api.executeCommand('pinParticipant',screen,'desktop')}return}
+      var t=ppl.filter(function(p){return want.indexOf(norm(p.displayName))>=0});
+      var target=t.filter(function(p){return p.videoMuted!==true})[0]||t[0]||ppl.filter(function(p){return p.id!==me&&p.role==='moderator'&&p.videoMuted===false})[0];
+      if(target&&target.id!==pinned){pinned=target.id;api.executeCommand('pinParticipant',target.id)}
+    }).catch(function(){});
+  };
+  var soon=function(){setTimeout(look,1500)};
+  api.addListener('contentSharingParticipantsChanged',function(e){sharing=(e&&Array.isArray(e.data))?e.data.map(String):[];soon()});
+  api.addListener('videoConferenceJoined',function(e){me=(e&&e.id)||null;soon();setInterval(look,5000)});
+  api.addListener('participantJoined',soon);
+  api.addListener('participantLeft',soon);
+  api.addListener('displayNameChange',soon);
+}
 document.head.appendChild(s);
 </script></body></html>`;
 }

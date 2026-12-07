@@ -170,7 +170,6 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
   const [can] = useState(() => ({
     share: Boolean(navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices),
     float: "documentPictureInPicture" in window,
-    android: /Android/i.test(navigator.userAgent),
   }));
 
   useEffect(() => {
@@ -412,7 +411,10 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
       </header>
 
       <div className="flex min-h-0 grow flex-col items-center justify-center gap-5 p-6 text-center">
-        {!can.share && can.android ? (
+        {/* Not only when the browser SAYS Android: a smart board's Chrome
+            often runs as "desktop site" and hides it (7 Dec 2026), and then
+            the teacher was told only that sharing is impossible. */}
+        {!can.share ? (
           <>
             <JitsiAppShare room={room} />
             <button
@@ -428,11 +430,6 @@ function BoardRoom({ room, onEnded }: { room: Joined; onEnded: () => void }) {
                   : "🔔 Show hands and messages over the whiteboard"}
             </button>
           </>
-        ) : !can.share ? (
-          <p className="max-w-lg text-base text-[#ffb4b4]">
-            This browser cannot share the board&apos;s screen. Open kidskolkata.org/board in Chrome or
-            Edge on the board&apos;s computer side.
-          </p>
         ) : (
           <>
             <button

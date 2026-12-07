@@ -116,7 +116,7 @@ function roomHtml(m: Extract<ClassModel, { state: "live" }>): string {
   // The page says what it is doing, so a black box is never the failure: a
   // child waiting for a class deserves to be told which step stopped.
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<style>html,body{margin:0;height:100%;background:#000;color:#ccc;font:13px sans-serif}#box,#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#say{position:absolute;top:50%;left:0;right:0;text-align:center}</style></head>
+<style>html,body{margin:0;height:100%;background:#000;color:#ccc;font:13px sans-serif}#box,#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#say{position:absolute;top:50%;left:0;right:0;text-align:center}#box.turn{inset:auto;top:50%;left:50%;width:100vh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)}</style></head>
 <body><div id="box"></div><p id="say">Opening the class…</p>
 <script>
 var say=function(t){document.getElementById('say').textContent=t};
@@ -136,7 +136,11 @@ s.onload=function(){
 // with a camera on. A pin is sent only when the answer changes.
 function follow(api,teachers){
   var norm=function(x){return String(x||'').trim().toLowerCase()};
-  var want=teachers.map(norm),pinned=null,me=null,sharing=[];
+  var want=teachers.map(norm),pinned=null,me=null,sharing=[],shared=false;
+  // A shared screen on an upright phone is a thin strip: turn the room
+  // sideways while one is up (7 Dec 2026). Not if the phone is already sideways.
+  var turn=function(){var b=document.getElementById('box');if(b)b.className=(shared&&window.innerHeight>window.innerWidth)?'turn':''};
+  window.addEventListener('resize',turn);
   var look=function(){
     api.getRoomsInfo().then(function(info){
       var rooms=(info&&info.rooms)||[],main=rooms.filter(function(r){return r.isMainRoom})[0]||rooms[0];
@@ -144,6 +148,7 @@ function follow(api,teachers){
       var scr=sharing.filter(function(id){return id!==me&&ids.indexOf(id)>=0});
       var board=ppl.filter(function(p){return norm(p.displayName)==='board'&&scr.indexOf(p.id)>=0})[0];
       var screen=board?board.id:scr[0];
+      shared=!!screen;turn();
       if(screen){if(pinned!==screen+':desktop'){pinned=screen+':desktop';api.executeCommand('pinParticipant',screen,'desktop')}return}
       var t=ppl.filter(function(p){return want.indexOf(norm(p.displayName))>=0});
       var target=t.filter(function(p){return p.videoMuted!==true})[0]||t[0]||ppl.filter(function(p){return p.id!==me&&p.role==='moderator'&&p.videoMuted===false})[0];
@@ -152,7 +157,7 @@ function follow(api,teachers){
   };
   var soon=function(){setTimeout(look,1500)};
   api.addListener('contentSharingParticipantsChanged',function(e){sharing=(e&&Array.isArray(e.data))?e.data.map(String):[];soon()});
-  api.addListener('videoConferenceJoined',function(e){me=(e&&e.id)||null;soon();setInterval(look,5000)});
+  api.addListener('videoConferenceJoined',function(e){me=(e&&e.id)||null;api.executeCommand('setTileView',false);soon();setInterval(look,5000)});
   api.addListener('participantJoined',soon);
   api.addListener('participantLeft',soon);
   api.addListener('displayNameChange',soon);

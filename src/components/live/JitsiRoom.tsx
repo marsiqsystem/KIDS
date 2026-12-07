@@ -117,6 +117,24 @@ export default function JitsiRoom({
    * participants list, where "Allow" is.
    */
   const [hands, setHands] = useState<{ id: string; name: string }[]>([]);
+  /**
+   * A student's phone held upright while someone shares a screen: the board
+   * is a landscape picture in a portrait box, a thin strip in the middle
+   * (7 Dec 2026, class "Test"). So the room is turned sideways by itself for
+   * as long as a screen is shared, and the child turns the phone to match.
+   * Students only; the teacher's page is not touched.
+   */
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [screenOn, setScreenOn] = useState(false);
+  const [stageSize, setStageSize] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || moderator) return;
+    const ro = new ResizeObserver(() => setStageSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [moderator]);
+  const turned = !moderator && screenOn && stageSize !== null && stageSize.h > stageSize.w;
   // Joined as a string so the room effect does not restart on a new array.
   const teachersKey = teacherNames.join("\n");
 
@@ -335,7 +353,9 @@ export default function JitsiRoom({
         });
       }
 
-      followTeacher(api, teachersKey ? teachersKey.split("\n") : [], () => cancelled);
+      followTeacher(api, teachersKey ? teachersKey.split("\n") : [], () => cancelled, (on) => {
+        if (!cancelled) setScreenOn(on);
+      });
 
       if (moderator) {
         const names = new Map<string, string>();
@@ -519,8 +539,23 @@ export default function JitsiRoom({
       {/* The room takes whatever height is left. `relative` + `min-h-0`: the
           iframe is pinned absolutely inside it, and a flex child without
           min-h-0 will not shrink below its content. */}
-      <div className="relative min-h-0 grow">
-        <div ref={box} className="absolute inset-0" />
+      <div ref={stageRef} className="relative min-h-0 grow overflow-hidden">
+        <div
+          ref={box}
+          className="absolute inset-0"
+          style={
+            turned && stageSize
+              ? {
+                  inset: "auto",
+                  width: stageSize.h,
+                  height: stageSize.w,
+                  left: (stageSize.w - stageSize.h) / 2,
+                  top: (stageSize.h - stageSize.w) / 2,
+                  transform: "rotate(90deg)",
+                }
+              : undefined
+          }
+        />
         {stage ? (
           <p className="pointer-events-none absolute inset-x-0 top-1/2 px-4 text-center text-xs text-white/70">
             {stage}
@@ -551,8 +586,19 @@ export default function JitsiRoom({
  * A pin is only sent when the answer CHANGES, so someone who taps another tile
  * keeps it until a teacher or the board arrives or leaves. Nothing is pinned
  * while the teacher has tile view on: pinning would throw them out of it.
+ *
+ * Tile view is switched OFF on joining. Left to itself, Jitsi turns tile view
+ * on by its own rule once three people are in a room and nobody is pinned,
+ * and that looked exactly like the teacher choosing it, so nothing was ever
+ * pinned on the teacher's page (7 Dec 2026, three in "Test"). Off explicitly,
+ * Jitsi's own rule never applies; tile view after that is the teacher's tap.
  */
-function followTeacher(api: JitsiApi, teachers: string[], gone: () => boolean): void {
+function followTeacher(
+  api: JitsiApi,
+  teachers: string[],
+  gone: () => boolean,
+  onScreen?: (on: boolean) => void,
+): void {
   const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
   const wanted = new Set(teachers.map(norm));
   let pinned: string | null = null;
@@ -582,6 +628,7 @@ function followTeacher(api: JitsiApi, teachers: string[], gone: () => boolean): 
     // The board's share before a teacher's, if both are up.
     const board = people.find((p) => norm(p.displayName) === "board" && screens.includes(p.id));
     const screen = board?.id ?? screens[0];
+    onScreen?.(Boolean(screen));
     if (screen) {
       const key = `${screen}:desktop`;
       if (key === pinned || gone()) return;
@@ -619,6 +666,7 @@ function followTeacher(api: JitsiApi, teachers: string[], gone: () => boolean): 
   api.addListener("videoConferenceJoined", (...args) => {
     const e = args[0] as { id?: string } | undefined;
     me = e?.id ?? null;
+    api.executeCommand("setTileView", false);
     soon();
     timer = setInterval(() => void look(), 5000);
   });

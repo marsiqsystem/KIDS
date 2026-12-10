@@ -34,7 +34,9 @@ export default function ClassesPanel({
   // during render and the wrong clock to ask.
   const open = classes.filter((c) => c.bucket === "open");
   const ahead = classes.filter((c) => c.bucket === "ahead");
-  const past = classes.filter((c) => c.bucket === "past");
+  // Newest first: the class that just ended is the one the office looks for.
+  // Taking the first 20 of an oldest-first list hid every class after 7 Dec.
+  const past = classes.filter((c) => c.bucket === "past").reverse();
 
   return (
     <div className="space-y-6">
@@ -55,7 +57,7 @@ export default function ClassesPanel({
         empty="Nothing scheduled. Add a class above."
         configured={configured}
       />
-      <List title="Finished" classes={past.slice(0, 20)} empty="" configured={configured} />
+      <List title="Finished" classes={past} empty="" configured={configured} />
     </div>
   );
 }

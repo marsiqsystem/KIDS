@@ -340,10 +340,27 @@ export default function JitsiRoom({
             if (e?.on) seenOn = true;
             setRecording(e?.on ? "on" : "off");
           });
+          /**
+           * There is ONE recorder. When classes run back to back, the next
+           * teacher joins while it is still finishing the last class, the
+           * start is refused ("all recorders busy") and Jitsi never asks
+           * again: 8 Dec Maths was lost exactly so. Keep asking every 45 s
+           * until the recording has been seen running once, for up to half
+           * an hour. Once seen, never again: a teacher who stops it on
+           * purpose stays stopped.
+           */
+          let tries = 0;
+          const ask = () => {
+            if (seenOn || cancelled || tries >= 40) return;
+            tries += 1;
+            api?.executeCommand("startRecording", { mode: "file" });
+            setTimeout(ask, 45_000);
+          };
+          let asking = false;
           api.addListener("videoConferenceJoined", () => {
-            setTimeout(() => {
-              if (!seenOn && !cancelled) api?.executeCommand("startRecording", { mode: "file" });
-            }, 4000);
+            if (asking) return; // a rejoin must not start a second chain
+            asking = true;
+            setTimeout(ask, 4000);
           });
         }
 

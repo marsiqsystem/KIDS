@@ -104,10 +104,13 @@ export async function classesForBatch(batchId: string): Promise<LiveClass[]> {
  * is several hundred rows, and an office screen that lists them all is one
  * nobody reads.
  */
-export async function recentClasses(staffId?: string, limit = 40): Promise<LiveClass[]> {
+export async function recentClasses(staffId?: string, limit = 150): Promise<LiveClass[]> {
   await closeOverrunClasses();
+  // Fetched newest first so that, when there are more than `limit`, it is the
+  // OLDEST that fall away -- ascending + limit hid every class after 7 Dec
+  // (Umar, 10 Dec 2026). Handed back oldest first, as the panel expects.
   if (staffId) {
-    return (await sql`
+    return ((await sql`
       select c.id::text, c.batch_id::text, b.name as batch_name, c.title, c.subject,
              c.starts_at, c.minutes, c.room, c.started_at, c.ended_at, c.cancelled_at,
              c.recording_url, c.created_by,
@@ -128,12 +131,12 @@ export async function recentClasses(staffId?: string, limit = 40): Promise<LiveC
         join admin_batch_teachers t on t.batch_id = c.batch_id
        where t.staff_id = ${staffId} and t.removed_at is null
          and c.starts_at > now() - interval '14 days'
-       order by c.starts_at
+       order by c.starts_at desc
        limit ${limit}
-    `) as LiveClass[];
+    `) as LiveClass[]).reverse();
   }
 
-  return (await sql`
+  return ((await sql`
     select c.id::text, c.batch_id::text, b.name as batch_name, c.title, c.subject,
            c.starts_at, c.minutes, c.room, c.started_at, c.ended_at, c.cancelled_at,
            c.recording_url, c.created_by,
@@ -152,9 +155,9 @@ export async function recentClasses(staffId?: string, limit = 40): Promise<LiveC
       from admin_classes c
       join admin_batches b on b.id = c.batch_id
      where c.starts_at > now() - interval '14 days'
-     order by c.starts_at
+     order by c.starts_at desc
      limit ${limit}
-  `) as LiveClass[];
+  `) as LiveClass[]).reverse();
 }
 
 export async function findClass(id: string): Promise<LiveClass | null> {

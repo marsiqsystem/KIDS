@@ -321,7 +321,7 @@ function ServerStrip({ server }: { server: ServerState }) {
       : server.state === "starting"
         ? `Class server is starting (since ${since(server.since)}). It is ready about half an hour after that.`
         : server.state === "off"
-          ? "Class server is off for the night. It starts by itself at 8 am, or when a class is scheduled."
+          ? "Class server is off for the night. It starts by itself at 7 am, or when a class is scheduled."
           : server.state === "error"
             ? server.message
             : "";

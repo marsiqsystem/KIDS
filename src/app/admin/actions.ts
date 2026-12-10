@@ -484,13 +484,13 @@ export async function newClass(_prev: State, formData: FormData): Promise<State>
   });
 
   // An extra class at an odd hour: the server may be put away for the night.
-  // Starting it now gives it the 10–15 minutes it needs to boot.
+  // Starting it now gives it the half hour it needs to boot.
   const server = await ensureClassServer(by.staff_id, `class scheduled: ${title}`);
 
   refresh();
   const note =
     server.state === "starting"
-      ? " The class server was off and is starting now; it is ready in about 15 minutes."
+      ? " The class server was off and is starting now; it is ready in about half an hour."
       : server.state === "error"
         ? ` ${server.message}`
         : "";
@@ -510,7 +510,7 @@ export async function startServer(_prev: State, _formData: FormData): Promise<St
     return done(
       started.already
         ? "The class server is already on (or starting)."
-        : "Starting. The class server is ready in about 15 minutes.",
+        : "Starting. The class server is ready in about half an hour.",
     );
   } catch (err) {
     console.error("Console class server start failed.", err);
@@ -536,16 +536,16 @@ export async function openClass(_prev: State, formData: FormData): Promise<State
   // server known to be off or booting stops this; if Vultr cannot be asked,
   // carry on as before.
   const server = await ensureClassServer(by.staff_id, `class opened: ${live.title}`);
-  // "starting" only counts while the box is young: a box up for half an hour
+  // "starting" only counts while the box is young: a box up for 45 minutes
   // whose page was merely slow to answer must not keep a teacher out.
   const booting =
-    server.state === "starting" && Date.now() - new Date(server.since).getTime() < 30 * 60_000;
+    server.state === "starting" && Date.now() - new Date(server.since).getTime() < 45 * 60_000;
   if (server.state === "off" || booting) {
     refresh();
     return {
       message:
         "The class server is starting (it is switched off when no class is on). " +
-        "It is ready about 15 minutes after it started. Press Open the room again then.",
+        "It is ready about half an hour after it started. Press Open the room again then.",
     };
   }
 

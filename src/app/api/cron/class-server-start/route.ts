@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
  * Bring the class server up for the day (src/lib/live/class-server.ts).
  *
  * vercel.json runs this at 02:30 UTC = 8:00 am IST. On the Hobby plan Vercel
- * may fire it any time in that hour, and the server takes 10–15 minutes to
- * boot from its snapshot, so it is ready by about 9:15 at the latest: classes
+ * may fire it any time in that hour, and the server takes about 30 minutes to
+ * boot from its snapshot, so it is ready by about 9:30 at the latest: classes
  * begin at 10. Starting twice does nothing.
  */
 export async function GET(request: Request) {

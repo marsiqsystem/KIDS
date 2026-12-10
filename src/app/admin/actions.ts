@@ -32,6 +32,7 @@ import {
   teachesBatch,
 } from "@/lib/admin/classes";
 import { createPost, findPost, retractPost } from "@/lib/admin/posts";
+import { ensureClassServer, startClassServer } from "@/lib/live/class-server";
 import { hideRecording, recordingsForClass } from "@/lib/admin/recordings";
 import { resetAppPassword } from "@/lib/admin/app-passwords";
 import {
@@ -482,8 +483,39 @@ export async function newClass(_prev: State, formData: FormData): Promise<State>
     by: by.staff_id,
   });
 
+  // An extra class at an odd hour: the server may be put away for the night.
+  // Starting it now gives it the 10–15 minutes it needs to boot.
+  const server = await ensureClassServer(by.staff_id, `class scheduled: ${title}`);
+
   refresh();
-  return done(`“${title}” scheduled for ${inWords}.`);
+  const note =
+    server.state === "starting"
+      ? " The class server was off and is starting now; it is ready in about 15 minutes."
+      : server.state === "error"
+        ? ` ${server.message}`
+        : "";
+  return done(`“${title}” scheduled for ${inWords}.${note}`);
+}
+
+/**
+ * The console's "Start the class server". Any staff member: a teacher with an
+ * extra class at eight in the evening must not need to ring the office.
+ */
+export async function startServer(_prev: State, _formData: FormData): Promise<State> {
+  const by = await requireStaff();
+  try {
+    const started = await startClassServer(by.staff_id, "console");
+    refresh();
+    if (!started.ok) return { message: started.why };
+    return done(
+      started.already
+        ? "The class server is already on (or starting)."
+        : "Starting. The class server is ready in about 15 minutes.",
+    );
+  } catch (err) {
+    console.error("Console class server start failed.", err);
+    return { message: "Vultr did not accept the start. Try again in a minute, or tell the office." };
+  }
 }
 
 /**
@@ -498,6 +530,25 @@ export async function openClass(_prev: State, formData: FormData): Promise<State
   if (!live) return { message: "No such class." };
 
   const by = await requireBatchRights(live.batch_id);
+
+  // The room lives on a server that is destroyed each night. Opening a class
+  // while it is away would put a teacher in a room that never loads. Only a
+  // server known to be off or booting stops this; if Vultr cannot be asked,
+  // carry on as before.
+  const server = await ensureClassServer(by.staff_id, `class opened: ${live.title}`);
+  // "starting" only counts while the box is young: a box up for half an hour
+  // whose page was merely slow to answer must not keep a teacher out.
+  const booting =
+    server.state === "starting" && Date.now() - new Date(server.since).getTime() < 30 * 60_000;
+  if (server.state === "off" || booting) {
+    refresh();
+    return {
+      message:
+        "The class server is starting (it is switched off when no class is on). " +
+        "It is ready about 15 minutes after it started. Press Open the room again then.",
+    };
+  }
+
   await startClass(classId, by.staff_id);
 
   refresh();

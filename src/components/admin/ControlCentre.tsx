@@ -29,6 +29,7 @@ import { ONE_WAY, sentence } from "@/lib/admin/sentences";
 import StaffPanel from "./StaffPanel";
 import BatchesPanel from "./BatchesPanel";
 import ClassesPanel from "./ClassesPanel";
+import type { ServerState } from "@/lib/live/class-server";
 import PostsPanel from "./PostsPanel";
 import ApplicationsPanel from "./ApplicationsPanel";
 import StudentEditor from "./StudentEditor";
@@ -90,6 +91,7 @@ export default async function ControlCentre({
   classes,
   posts,
   liveReady,
+  server = null,
   applications = null,
   waiting = 0,
   claims = null,
@@ -120,6 +122,8 @@ export default async function ControlCentre({
   classes: LiveClass[];
   posts: Post[];
   liveReady: boolean;
+  /** The rented class server: on, starting, or put away for the night. */
+  server?: ServerState | null;
   applications?: { pending: PendingRow[]; decided: DecidedRow[]; schools: School[] } | null;
   /** Pending count for the sidebar. An inbox nobody knows is full is never opened. */
   waiting?: number;
@@ -224,7 +228,7 @@ export default async function ControlCentre({
         ) : null}
         {tab === "classes" ? (
           <Page title="Classes" line="Scheduling does not open the room">
-            <ClassesPanel classes={classes} batches={batches} configured={liveReady} />
+            <ClassesPanel classes={classes} batches={batches} configured={liveReady} server={server} />
           </Page>
         ) : null}
         {tab === "posts" ? (

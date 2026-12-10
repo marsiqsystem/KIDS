@@ -5,6 +5,7 @@ import { hasAnyAdmin, listStaff, recentEvents } from "@/lib/admin/staff";
 import { batchMembers, batchTeachers, batchesForTeacher, listBatches } from "@/lib/admin/batches";
 import { listStudents, overview, searchStudents } from "@/lib/admin/students";
 import { recentClasses } from "@/lib/admin/classes";
+import { classServerState } from "@/lib/live/class-server";
 import { listPosts } from "@/lib/admin/posts";
 import { pendingCount, pendingRegistrations, recentDecisions } from "@/lib/admin/registrations";
 import { listSchools } from "@/lib/app/registrations";
@@ -98,6 +99,7 @@ export default async function AdminPage({
         classes={tab === "classes" ? await recentClasses(staff.staff_id) : []}
         posts={tab === "posts" ? await listPosts(staff.staff_id) : []}
         liveReady={liveConfigured()}
+        server={tab === "classes" ? await classServerState() : null}
         hasDesk={(await desksFor(staff.staff_id, false)).length > 0}
       />
     );
@@ -139,6 +141,7 @@ export default async function AdminPage({
       classes={tab === "classes" ? await recentClasses() : []}
       posts={tab === "posts" ? await listPosts() : []}
       liveReady={liveConfigured()}
+      server={tab === "classes" ? await classServerState() : null}
       applications={
         tab === "applications"
           ? { pending: await pendingRegistrations(), decided: await recentDecisions(), schools: await listSchools() }

@@ -2,8 +2,16 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { CalendarPlus, Radio, Video } from "lucide-react";
-import { callOffClass, closeClass, hideClassRecording, newClass, openClass } from "@/app/admin/actions";
+import { CalendarPlus, Power, Radio, Video } from "lucide-react";
+import {
+  callOffClass,
+  closeClass,
+  hideClassRecording,
+  newClass,
+  openClass,
+  startServer,
+} from "@/app/admin/actions";
+import type { ServerState } from "@/lib/live/class-server";
 import type { Batch } from "@/lib/admin/batches";
 import type { LiveClass } from "@/lib/admin/classes";
 import { Alert, Field, RowAction, Submit, INPUT, SURFACE } from "./ui";
@@ -24,10 +32,12 @@ export default function ClassesPanel({
   classes,
   batches,
   configured,
+  server = null,
 }: {
   classes: LiveClass[];
   batches: Batch[];
   configured: boolean;
+  server?: ServerState | null;
 }) {
   // Bucketed by the database's clock, in the query that fetched these. Deciding
   // "has this started yet" from Date.now() in here would be both an impure call
@@ -47,6 +57,8 @@ export default function ClassesPanel({
           <code>docs/live-class-server.md</code>.
         </p>
       ) : null}
+
+      {server && server.state !== "unmanaged" ? <ServerStrip server={server} /> : null}
 
       <Schedule batches={batches.filter((b) => !b.archived_at)} />
 
@@ -291,4 +303,46 @@ function when(at: Date | string): string {
     minute: "2-digit",
     hour12: true,
   }).format(new Date(at));
+}
+
+/**
+ * The rented class server, said plainly. It is destroyed each evening once
+ * idle and rebuilt each morning (src/lib/live/class-server.ts), so a class
+ * outside the usual hours needs it started first.
+ */
+function ServerStrip({ server }: { server: ServerState }) {
+  const [state, action] = useActionState(startServer, {});
+  const since = (iso: string) =>
+    new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+
+  const line =
+    server.state === "on"
+      ? `Class server is on (since ${since(server.since)}).`
+      : server.state === "starting"
+        ? `Class server is starting (since ${since(server.since)}). It is ready about 15 minutes after that.`
+        : server.state === "off"
+          ? "Class server is off for the night. It starts by itself at 8 am, or when a class is scheduled."
+          : server.state === "error"
+            ? server.message
+            : "";
+
+  return (
+    <section className={`flex flex-wrap items-center gap-3 rounded p-4 text-sm ${SURFACE}`}>
+      <Power
+        aria-hidden
+        className={`h-4 w-4 ${server.state === "on" ? "text-[#137565]" : server.state === "error" ? "text-[#B22234]" : "text-[#6B5B5D]"}`}
+      />
+      <span className="text-[#4A3A3C]">{line}</span>
+      {server.state === "off" || server.state === "error" ? (
+        <form action={action} className="ml-auto">
+          <Submit>Start the class server</Submit>
+        </form>
+      ) : null}
+      {state.message ? (
+        <div className="w-full">
+          <Alert state={state} />
+        </div>
+      ) : null}
+    </section>
+  );
 }

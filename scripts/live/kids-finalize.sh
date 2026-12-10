@@ -58,7 +58,7 @@ call() {
 room_of() {
   local dir=$1
   if [[ -f $dir/metadata.json ]]; then
-    jq -r '.meeting_url // empty' "$dir/metadata.json" | sed -E 's#.*/##; s#\?.*##' | tr 'A-Z' 'a-z'
+    jq -r '.meeting_url // empty' "$dir/metadata.json" | sed -E 's#.*/##' | sed -E 's|[?#].*||' | tr 'A-Z' 'a-z'
   fi
 }
 

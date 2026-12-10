@@ -20,7 +20,7 @@
     "ios": {
       "bundleIdentifier": "org.kidskolkata.set",
       "supportsTablet": false,
-      "buildNumber": "15",
+      "buildNumber": "16",
       "icon": "./assets/images/icon-full-1024.png"
     },
     "android": {
@@ -31,7 +31,7 @@
         "backgroundImage": "./assets/images/adaptive-background.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 15,
+      "versionCode": 16,
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS"
       ],

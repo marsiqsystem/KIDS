@@ -3,6 +3,8 @@
   "regions": ["sin1"],
   "crons": [
     { "path": "/api/cron/class-reminders", "schedule": "0 2 * * *" },
-    { "path": "/api/cron/class-server-start", "schedule": "30 1 * * *" }
+    { "path": "/api/cron/class-server-start", "schedule": "30 1 * * *" },
+    { "path": "/api/cron/class-server-start?again=1", "schedule": "0 2 * * *" },
+    { "path": "/api/cron/class-server-start?again=2", "schedule": "30 2 * * *" }
   ]
 }

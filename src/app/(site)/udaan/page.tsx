@@ -192,7 +192,7 @@ export default function UdaanPage() {
               </Link>
             </div>
             <div className="gsap-fade-up bg-white/5 rounded-xl p-8 border border-white/10">
-              <span className="text-sm font-semibold uppercase tracking-wider text-secondary-fixed-dim">Phase 2 &middot; Date to be announced</span>
+              <span className="text-sm font-semibold uppercase tracking-wider text-secondary-fixed-dim">Phase 2 &middot; Sunday, 3 January 2027</span>
               <h3 className="font-serif text-2xl mt-2 mb-6">In the app, at the centre</h3>
               <ul className="space-y-5">
                 {phaseTwo.map((step) => (

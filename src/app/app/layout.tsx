@@ -6,6 +6,7 @@ import "./kit.css";
 import "./exam.css";
 import "./door.css";
 import "./tabs.css";
+import ExamNotice from "@/components/ExamNotice";
 
 /**
  * The student app.
@@ -56,5 +57,10 @@ export const viewport: Viewport = {
 };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <div className="app">{children}</div>;
+  return (
+    <div className="app">
+      {children}
+      <ExamNotice />
+    </div>
+  );
 }

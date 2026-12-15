@@ -499,29 +499,43 @@ export default function JitsiRoom({
               className="flex min-w-0 shrink items-center gap-1 rounded bg-[#C9A227] py-0.5 pl-1.5 pr-0.5 font-semibold text-[#1c1c1c]"
             >
               <span className="min-w-0 truncate">✋ {h.name}</span>
+              {/* Never greyed out after one press (16 Dec 2026 complaint: "the
+                  unmute button is not working"). Allow is only a permission -
+                  nobody in Jitsi can switch another person's mic on - and the
+                  child must still tap Unmute. When that tap fails (the app's
+                  mic, a missed prompt), the hand stays up and the teacher's
+                  only move is to send it again, which a disabled "✓" took
+                  away. A child whose mic does come on has their hand lowered
+                  by Jitsi, and leaves this strip by themselves. */}
               <button
                 type="button"
-                disabled={h.mic}
                 onClick={() => {
                   apiRef.current?.executeCommand("askToUnmute", h.id);
                   setHands((now) => now.map((x) => (x.id === h.id ? { ...x, mic: true } : x)));
                 }}
-                className="shrink-0 rounded bg-[#7B1E2B] px-1.5 text-white disabled:bg-[#1f5f3a]"
-                title="Let them unmute"
+                className={`shrink-0 rounded px-1.5 text-white ${h.mic ? "bg-[#1f5f3a]" : "bg-[#7B1E2B]"}`}
+                title={
+                  h.mic
+                    ? "Allowed. They now tap Unmute on their own phone. Press to send it again."
+                    : "Let them unmute. They still tap Unmute themselves."
+                }
               >
-                {h.mic ? "🎤 ✓" : "🎤 Allow"}
+                {h.mic ? "🎤 Again" : "🎤 Allow"}
               </button>
               <button
                 type="button"
-                disabled={h.cam}
                 onClick={() => {
                   apiRef.current?.executeCommand("approveVideo", h.id);
                   setHands((now) => now.map((x) => (x.id === h.id ? { ...x, cam: true } : x)));
                 }}
-                className="shrink-0 rounded bg-[#7B1E2B] px-1.5 text-white disabled:bg-[#1f5f3a]"
-                title="Let them turn the camera on"
+                className={`shrink-0 rounded px-1.5 text-white ${h.cam ? "bg-[#1f5f3a]" : "bg-[#7B1E2B]"}`}
+                title={
+                  h.cam
+                    ? "Allowed. They now turn their own camera on. Press to send it again."
+                    : "Let them turn the camera on"
+                }
               >
-                {h.cam ? "📷 ✓" : "📷"}
+                {h.cam ? "📷 Again" : "📷"}
               </button>
             </span>
           ))}

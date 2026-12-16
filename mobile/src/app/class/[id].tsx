@@ -8,6 +8,7 @@ import { Btn, Card, Head, Loading, Offline, Screen, s as kit } from "@/component
 import { useScreen } from "@/hooks/useScreen";
 import { color, font, radius } from "@/theme";
 import { allowRotation, lockUpright } from "@/lib/orientation";
+import { dateLocale, useT } from "@/lib/lang";
 
 /**
  * A class — the website's /app/class/[id], decided on the server by the same
@@ -32,6 +33,7 @@ export default function ClassScreen() {
   // Fetched on focus like any screen: a token is good for the session, and a
   // fresh one on returning is what the website's page does too.
   const { data, failed, refresh, refreshing } = useScreen<ClassModel>(`/class/${encodeURIComponent(id)}`);
+  const t = useT();
 
   if (!data) return failed ? <Offline show /> : <Loading />;
 
@@ -40,16 +42,16 @@ export default function ClassScreen() {
   if (data.state === "unconfigured") {
     return (
       <Waiting title={data.title} icon={<Wrench size={22} color={color.maroon} />}>
-        This is ours to fix, not yours. Tell your teacher.
+        {t("This is ours to fix, not yours. Tell your teacher.")}
       </Waiting>
     );
   }
 
   const said = {
-    "not-found": { head: "This class is gone", body: "Your classes are always on your day. Go through Home.", icon: <Unlink size={22} color={color.maroon} /> },
-    cancelled: { head: "This class was cancelled", body: "Nothing is expected of you for it.", icon: <CalendarX size={22} color={color.maroon} /> },
-    "not-started": { head: "Not started yet", body: "The room opens when your teacher opens it. Keep waiting.", icon: <Hourglass size={22} color={color.maroon} /> },
-    "not-in-batch": { head: "This class is not yours", body: "It belongs to another batch. You have not done anything wrong.", icon: <Users size={22} color={color.maroon} /> },
+    "not-found": { head: t("This class is gone"), body: t("Your classes are always on your day. Go through Home."), icon: <Unlink size={22} color={color.maroon} /> },
+    cancelled: { head: t("This class was cancelled"), body: t("Nothing is expected of you for it."), icon: <CalendarX size={22} color={color.maroon} /> },
+    "not-started": { head: t("Not started yet"), body: t("The room opens when your teacher opens it. Keep waiting."), icon: <Hourglass size={22} color={color.maroon} /> },
+    "not-in-batch": { head: t("This class is not yours"), body: t("It belongs to another batch. You have not done anything wrong."), icon: <Users size={22} color={color.maroon} /> },
   }[data.why];
 
   return (
@@ -71,7 +73,7 @@ const scriptJson = (v: unknown) =>
     .replace(/\u2029/g, "\\u2029");
 
 /** The room page the WebView runs: the website's student settings, verbatim. */
-function roomHtml(m: Extract<ClassModel, { state: "live" }>): string {
+function roomHtml(m: Extract<ClassModel, { state: "live" }>, t: (en: string) => string): string {
   const options = {
     roomName: m.room,
     jwt: m.jwt,
@@ -117,14 +119,14 @@ function roomHtml(m: Extract<ClassModel, { state: "live" }>): string {
   // child waiting for a class deserves to be told which step stopped.
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#000;color:#ccc;font:13px sans-serif}#box,#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#say{position:absolute;top:50%;left:0;right:0;text-align:center}#box.turn{inset:auto;top:50%;left:50%;width:100vh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)}</style></head>
-<body><div id="box"></div><p id="say">Opening the class…</p>
+<body><div id="box"></div><p id="say">${t("Opening the class…").replace(/</g, "")}</p>
 <script>
 var say=function(t){document.getElementById('say').textContent=t};
 var post=function(o){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify(o))};
 var s=document.createElement('script');s.src=${scriptJson(`https://${m.domain}/external_api.js`)};
 s.onerror=function(){say('');post({type:'unreachable'})};
 s.onload=function(){
-  if(!window.JitsiMeetExternalAPI){say('Loaded, but the class could not start.');return}
+  if(!window.JitsiMeetExternalAPI){say(${scriptJson(t("Loaded, but the class could not start."))});return}
   var o=${scriptJson(options)};o.parentNode=document.getElementById('box');
   var api=new JitsiMeetExternalAPI(${scriptJson(m.domain)},o);say('');
   api.addListener('readyToClose',function(){post({type:'left'})});
@@ -168,6 +170,7 @@ document.head.appendChild(s);
 
 function LiveRoom({ m }: { m: Extract<ClassModel, { state: "live" }> }) {
   const insets = useSafeAreaInsets();
+  const t = useT();
   // Sideways, every line of height belongs to the board: the note goes, and
   // the notch (now at a side) is padded instead of the top.
   const { width, height } = useWindowDimensions();
@@ -175,7 +178,7 @@ function LiveRoom({ m }: { m: Extract<ClassModel, { state: "live" }> }) {
   const [unreachable, setUnreachable] = useState(false);
   // Fixed at the first token. The screen refetches when it comes back into
   // view, and a fresh token must not reload a class the child is sitting in.
-  const [html] = useState(() => roomHtml(m));
+  const [html] = useState(() => roomHtml(m, t));
   const base = `https://${m.domain}/`;
 
   // Sideways shows the board bigger. Only here, and upright again on leaving.
@@ -211,15 +214,15 @@ function LiveRoom({ m }: { m: Extract<ClassModel, { state: "live" }> }) {
           {m.title}
         </Text>
         {m.subject ? <Text style={s.sub}>{m.subject}</Text> : null}
-        <Pressable onPress={() => router.back()} style={s.close} accessibilityLabel="Leave the class" hitSlop={6}>
+        <Pressable onPress={() => router.back()} style={s.close} accessibilityLabel={t("Leave the class")} hitSlop={6}>
           <X size={22} color={color.cream} />
         </Pressable>
       </View>
       {unreachable ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 8 }}>
-          <Text style={[kit.h, { color: color.cream, textAlign: "center" }]}>The class could not be reached.</Text>
+          <Text style={[kit.h, { color: color.cream, textAlign: "center" }]}>{t("The class could not be reached.")}</Text>
           <Text style={[kit.line, { color: "#BBB", textAlign: "center" }]}>
-            The server at {m.domain} did not answer. Check your connection and try again — if it keeps happening, tell the office.
+            {t("The server at {domain} did not answer. Check your connection and try again — if it keeps happening, tell the office.", { domain: m.domain })}
           </Text>
         </View>
       ) : (
@@ -240,7 +243,7 @@ function LiveRoom({ m }: { m: Extract<ClassModel, { state: "live" }> }) {
         />
       )}
       {sideways ? null : (
-        <Text style={[s.note, { paddingBottom: insets.bottom + 8 }]}>You join muted. Raise your hand; when your teacher allows it, tap your own mic.</Text>
+        <Text style={[s.note, { paddingBottom: insets.bottom + 8 }]}>{t("You join muted. Raise your hand; when your teacher allows it, tap your own mic.")}</Text>
       )}
     </View>
   );
@@ -252,7 +255,8 @@ function LiveRoom({ m }: { m: Extract<ClassModel, { state: "live" }> }) {
  * both, in order. Nothing yet usually means the upload is still running.
  */
 function Recorded({ m }: { m: Extract<ClassModel, { state: "recorded" }> }) {
-  const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(new Date(m.startsAt));
+  const t = useT();
+  const when = new Intl.DateTimeFormat(dateLocale(), { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(new Date(m.startsAt));
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
       <Head title={m.title} />
@@ -263,12 +267,12 @@ function Recorded({ m }: { m: Extract<ClassModel, { state: "recorded" }> }) {
         </Text>
         {m.parts.length === 0 ? (
           <Card tone="dashed">
-            <Text style={kit.line}>No recording yet. A class reaches here within an hour or so of finishing — come back later.</Text>
+            <Text style={kit.line}>{t("No recording yet. A class reaches here within an hour or so of finishing — come back later.")}</Text>
           </Card>
         ) : (
           m.parts.map((p, i) => (
             <View key={p.id} style={{ gap: 6 }}>
-              {m.parts.length > 1 ? <Text style={kit.label}>Part {i + 1}</Text> : null}
+              {m.parts.length > 1 ? <Text style={kit.label}>{t("Part {n}", { n: i + 1 })}</Text> : null}
               <View style={s.player}>
                 <WebView
                   source={{ uri: p.url }}
@@ -283,24 +287,25 @@ function Recorded({ m }: { m: Extract<ClassModel, { state: "recorded" }> }) {
             </View>
           ))
         )}
-        {m.parts.length > 0 ? <Text style={kit.line}>If it says the video is still being processed, Google is preparing it. Try again in a little while.</Text> : null}
+        {m.parts.length > 0 ? <Text style={kit.line}>{t("If it says the video is still being processed, Google is preparing it. Try again in a little while.")}</Text> : null}
       </Screen>
     </View>
   );
 }
 
 function Waiting({ title, icon, children, onRefresh, refreshing }: { title: string; icon: ReactNode; children: ReactNode; onRefresh?: () => void; refreshing?: boolean }) {
+  const t = useT();
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <Head title="Class" />
+      <Head title={t("Class")} />
       <Screen onRefresh={onRefresh} refreshing={refreshing}>
         <View style={{ alignItems: "center", gap: 10, paddingTop: 30 }}>
           <View style={s.waitIcon}>{icon}</View>
           <Text style={[kit.cardTitle, { textAlign: "center" }]}>{title}</Text>
           <Text style={[kit.line, { textAlign: "center", fontSize: 14 }]}>{children}</Text>
-          {onRefresh ? <Text style={kit.meta}>Pull down to check again.</Text> : null}
+          {onRefresh ? <Text style={kit.meta}>{t("Pull down to check again.")}</Text> : null}
         </View>
-        <Btn label="Back to your day" onPress={() => router.dismissTo("/")} />
+        <Btn label={t("Back to your day")} onPress={() => router.dismissTo("/")} />
       </Screen>
     </View>
   );

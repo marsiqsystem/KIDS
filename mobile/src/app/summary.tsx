@@ -1,10 +1,12 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Btn, Card, Loading, Offline, Pips, Ring, Screen, Streak, s, type PipKind } from "@/components/kit";
 import { useScreen } from "@/hooks/useScreen";
 import { color, font } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * Today's set, scored — the website's /app/set/summary (board 02, 2E). The
@@ -23,14 +25,15 @@ type Summary = {
 export default function SummaryScreen() {
   const insets = useSafeAreaInsets();
   const { data, failed } = useScreen<{ summary: Summary | null }>("/set/summary");
+  const t = useT();
 
   if (!data) return failed ? <Offline show /> : <Loading />;
   const sum = data.summary;
   if (!sum) {
     return (
       <View style={{ flex: 1, backgroundColor: color.cream, padding: 24, paddingTop: insets.top + 24, gap: 14 }}>
-        <Text style={s.line}>No set today.</Text>
-        <Btn label="Back to Home" kind="outline" onPress={() => router.dismissTo("/")} />
+        <Text style={s.line}>{t("No set today.")}</Text>
+        <Btn label={t("Back to Home")} kind="outline" onPress={() => router.dismissTo("/")} />
       </View>
     );
   }
@@ -44,7 +47,7 @@ export default function SummaryScreen() {
           {sum.correct}
           <Text style={styles.of}> / {sum.rows.length}</Text>
         </Text>
-        <Text style={styles.heroLine}>right today</Text>
+        <Text style={styles.heroLine}>{t("right today")}</Text>
         <Pips kinds={pips} small onDark />
       </LinearGradient>
 
@@ -54,12 +57,12 @@ export default function SummaryScreen() {
           best={sum.streak.best}
           week={sum.streak.week}
           today={sum.today}
-          note={sum.streak.best > sum.streak.days ? `Best ${sum.streak.best}` : undefined}
+          note={sum.streak.best > sum.streak.days ? t("Best {n}", { n: sum.streak.best }) : undefined}
           showWeek={false}
         />
 
         <Card>
-          <Text style={s.label}>Coming back</Text>
+          <Text style={s.label}>{t("Coming back")}</Text>
           <View style={{ marginTop: 8 }}>
             {sum.rows.map((r) => (
               <View key={r.id} style={styles.backRow}>
@@ -68,10 +71,10 @@ export default function SummaryScreen() {
                   {r.chapter}
                 </Text>
                 {r.right === null ? (
-                  <Text style={[styles.tag, { borderWidth: 1, borderColor: color.dash, color: color.inkMuted }]}>Not reached</Text>
+                  <Text style={[styles.tag, { borderWidth: 1, borderColor: color.dash, color: color.inkMuted }]}>{t("Not reached")}</Text>
                 ) : (
                   <Text style={[styles.tag, r.right ? { backgroundColor: color.creamMuted, color: color.inkMuted } : { backgroundColor: color.goldWash, color: color.maroonDeep }]}>
-                    {r.days} day{r.days === 1 ? "" : "s"}
+                    {t(r.days === 1 ? "1 day" : "{n} days", { n: r.days ?? 0 })}
                   </Text>
                 )}
               </View>
@@ -81,18 +84,18 @@ export default function SummaryScreen() {
 
         {sum.supply.total > 0 ? (
           <Card style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-            <Ring value={sum.supply.seen} total={sum.supply.total} label={`Seen ${sum.supply.seen} of ${sum.supply.total}`} />
+            <Ring value={sum.supply.seen} total={sum.supply.total} label={t("Seen {n} of {total}", { n: sum.supply.seen, total: sum.supply.total })} />
             <View style={{ flex: 1 }}>
               <Text style={s.h}>
-                Seen {sum.supply.seen} of {sum.supply.total}
+                {t("Seen {n} of {total}", { n: sum.supply.seen, total: sum.supply.total })}
               </Text>
-              {sum.newToday > 0 ? <Text style={s.line}>+{sum.newToday} today</Text> : null}
+              {sum.newToday > 0 ? <Text style={s.line}>{t("+{n} today", { n: sum.newToday })}</Text> : null}
             </View>
           </Card>
         ) : null}
 
-        <Btn label="Practise a chapter" onPress={() => router.dismissTo("/learn")} />
-        <Btn label="Back to Home" kind="quiet" onPress={() => router.dismissTo("/")} />
+        <Btn label={t("Practise a chapter")} onPress={() => router.dismissTo("/learn")} />
+        <Btn label={t("Back to Home")} kind="quiet" onPress={() => router.dismissTo("/")} />
       </View>
     </Screen>
   );

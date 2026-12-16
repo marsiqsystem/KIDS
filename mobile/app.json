@@ -3,7 +3,7 @@
     "name": "KIDS EDU UDAAN",
     "owner": "iq-systems-and-research-solutions-private-limited",
     "slug": "kids",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon-full-1024.png",
     "scheme": "kidsset",
@@ -51,9 +51,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#7B1E2B",
-          "image": "./assets/images/kids-icon.png",
-          "imageWidth": 120
+          "backgroundColor": "#0a1512",
+          "image": "./assets/images/splash-figure.png",
+          "imageWidth": 170
         }
       ],
       [

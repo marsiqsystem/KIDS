@@ -5,6 +5,7 @@ import { Btn, Loading, s } from "@/components/kit";
 import QuestionPlayer, { type PlayCard } from "@/components/QuestionPlayer";
 import { useSession } from "@/lib/session";
 import { color } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * One chapter's questions, played on demand — the website's
@@ -14,6 +15,7 @@ import { color } from "@/theme";
 export default function Practice() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const { call } = useSession();
+  const t = useT();
   const path = `/learn/${encodeURIComponent(key)}/practice`;
   const [cards, setCards] = useState<PlayCard[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -36,15 +38,15 @@ export default function Practice() {
   if (failed) {
     return (
       <View style={{ flex: 1, backgroundColor: color.cream, padding: 24, justifyContent: "center", gap: 14 }}>
-        <Text style={[s.line, { textAlign: "center" }]}>No connection.</Text>
+        <Text style={[s.line, { textAlign: "center" }]}>{t("No connection.")}</Text>
         <Btn
-          label="Try again"
+          label={t("Try again")}
           onPress={() => {
             setFailed(false);
             setAttempt((a) => a + 1);
           }}
         />
-        <Btn label="Back" kind="quiet" onPress={() => router.back()} />
+        <Btn label={t("Back")} kind="quiet" onPress={() => router.back()} />
       </View>
     );
   }

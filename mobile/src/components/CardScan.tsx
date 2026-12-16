@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, QrCode, X } from "lucide-react-native";
 import { step } from "@/lib/doorlog";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * "Scan my KIDS card" (6 Dec 2026): the QR printed on every SET admit card
@@ -29,6 +31,7 @@ export function uidFromCard(text: string): string | null {
 }
 
 export default function CardScan({ onUid, screen }: { onUid: (uid: string) => void; screen: string }) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [open, setOpen] = useState(false);
@@ -42,7 +45,7 @@ export default function CardScan({ onUid, screen }: { onUid: (uid: string) => vo
     const p = permission?.granted ? permission : await requestPermission();
     if (!p.granted) {
       step(`${screen}.card`, "denied");
-      setSaid("The camera is not allowed. Type the 9 digits from your card instead.");
+      setSaid(t("The camera is not allowed. Type the 9 digits from your card instead."));
       return;
     }
     setOpen(true);
@@ -52,7 +55,7 @@ export default function CardScan({ onUid, screen }: { onUid: (uid: string) => vo
     if (done.current) return;
     const uid = uidFromCard(r.data ?? "");
     if (!uid) {
-      setSaid("That QR is not from a KIDS card. Point at the QR on your KIDS card (admit card).");
+      setSaid(t("That QR is not from a KIDS card. Point at the QR on your KIDS card (admit card)."));
       return;
     }
     done.current = true;
@@ -64,11 +67,11 @@ export default function CardScan({ onUid, screen }: { onUid: (uid: string) => vo
 
   return (
     <>
-      <Pressable onPress={start} style={st.button} accessibilityRole="button" accessibilityLabel="Scan the QR code on my KIDS card">
+      <Pressable onPress={start} style={st.button} accessibilityRole="button" accessibilityLabel={t("Scan the QR code on my KIDS card")}>
         <QrCode size={22} color={color.maroon} />
         <View style={{ flex: 1 }}>
-          <Text style={st.buttonTitle}>Scan my KIDS card</Text>
-          <Text style={st.buttonLine}>The QR code on your admit card fills in your User ID</Text>
+          <Text style={st.buttonTitle}>{t("Scan my KIDS card")}</Text>
+          <Text style={st.buttonLine}>{t("The QR code on your admit card fills in your User ID")}</Text>
         </View>
         <Camera size={18} color={color.maroon} />
       </Pressable>
@@ -77,8 +80,8 @@ export default function CardScan({ onUid, screen }: { onUid: (uid: string) => vo
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={[st.frame, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 16 }]}>
           <View style={st.top}>
-            <Text style={st.title}>Scan your KIDS card</Text>
-            <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityLabel="Close the camera">
+            <Text style={st.title}>{t("Scan your KIDS card")}</Text>
+            <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityLabel={t("Close the camera")}>
               <X size={26} color={color.cream} />
             </Pressable>
           </View>
@@ -94,7 +97,7 @@ export default function CardScan({ onUid, screen }: { onUid: (uid: string) => vo
             <View style={[st.corner, { bottom: 12, left: 12, borderBottomWidth: 3, borderLeftWidth: 3 }]} />
             <View style={[st.corner, { bottom: 12, right: 12, borderBottomWidth: 3, borderRightWidth: 3 }]} />
           </View>
-          <Text style={st.hint}>Hold the card flat. Put the square QR code on it inside the frame.</Text>
+          <Text style={st.hint}>{t("Hold the card flat. Put the square QR code on it inside the frame.")}</Text>
           {said ? <Text style={[st.hint, { color: color.goldLight }]}>{said}</Text> : null}
         </View>
       </Modal>

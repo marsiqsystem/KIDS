@@ -10,6 +10,7 @@ import { step as logStep } from "@/lib/doorlog";
 import { findSchools } from "@/lib/school-search";
 import { deviceId } from "@/lib/session";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * "New to KIDS — register." Board 03, 2C–2E — the website's RegisterScreen,
@@ -41,6 +42,7 @@ const OTHER = "OTHER";
 const STREAMS = ["Arts", "Commerce", "Science"];
 
 export default function Register() {
+  const t = useT();
   const { application, door, opening, again } = useDoorWatch();
   const [fresh, setFresh] = useState(false);
   // What the screen is showing: the form, or where an application is up to.
@@ -51,7 +53,7 @@ export default function Register() {
     return (
       <Shell>
         <Notice icon={<KeyRound size={20} color={color.teal} />} title="You are on the KIDS register" tone="teal">
-          {application?.uid ? `Your User ID is ${grouped(application.uid)} — write it down. ` : ""}Opening your account…
+          {application?.uid ? `${t("Your User ID is {uid} — write it down.", { uid: grouped(application.uid) })} ` : ""}{t("Opening your account…")}
         </Notice>
       </Shell>
     );
@@ -60,12 +62,12 @@ export default function Register() {
     return (
       <Shell>
         <Notice icon={<Hourglass size={20} color={color.maroon} />} title="Sent to the KIDS office">
-          When they approve it, this app opens your account by itself. You can close the app — it opens next time you do.
+          {t("When they approve it, this app opens your account by itself. You can close the app — it opens next time you do.")}
         </Notice>
         <Text style={st.lead}>
           {application.kind === "guest"
-            ? `${application.name} · Staff / teacher · sees Class ${application.class}`
-            : `${application.name} · Class ${application.class} · ${application.school_name}`}
+            ? `${application.name} · ${t("Staff / teacher")} · ${t("sees Class {c}", { c: application.class })}`
+            : `${application.name} · ${t("Class {c}", { c: application.class })} · ${application.school_name}`}
         </Text>
       </Shell>
     );
@@ -74,9 +76,9 @@ export default function Register() {
     return (
       <Shell>
         <Notice icon={<CircleX size={20} color={color.maroon} />} title="The office did not approve this registration" tone="maroon">
-          {application.reason ? `They wrote: “${application.reason}”` : "Check the details and send it again."}
+          {application.reason ? t("They wrote: “{reason}”", { reason: application.reason }) : t("Check the details and send it again.")}
         </Notice>
-        <Btn label="Register again" kind="outline" onPress={() => setFresh(true)} />
+        <Btn label={t("Register again")} kind="outline" onPress={() => setFresh(true)} />
       </Shell>
     );
   }
@@ -104,6 +106,7 @@ const STEPS = ["Who you are", "Your school", "Send"];
 const GUEST_STEPS = ["Who you are", "Send"];
 
 function Form({ onSent }: { onSent: () => void }) {
+  const t = useT();
   const [step, setStep] = useState(0);
   useEffect(() => logStep("register.step", String(step)), [step]);
   const [name, setName] = useState("");
@@ -208,7 +211,7 @@ function Form({ onSent }: { onSent: () => void }) {
             <View style={[s.stepDot, i < shownStep && { backgroundColor: color.teal, borderColor: color.teal }, i === shownStep && { borderColor: color.maroon, backgroundColor: color.maroon }]}>
               {i < shownStep ? <Check size={12} color={color.white} /> : <Text style={[s.stepN, i === shownStep && { color: color.cream }]}>{i + 1}</Text>}
             </View>
-            <Text style={[s.stepLabel, i === shownStep && { color: color.maroon }]}>{label}</Text>
+            <Text style={[s.stepLabel, i === shownStep && { color: color.maroon }]}>{t(label)}</Text>
           </View>
         ))}
       </View>
@@ -217,7 +220,7 @@ function Form({ onSent }: { onSent: () => void }) {
           <>
             <Field label="Your name" value={name} onChangeText={setName} autoCapitalize="words" placeholder={guest ? "Your full name" : "Student's own name, not the school"} bad={refusal?.field === "name"} />
             {guest ? null : <DobFields day={d} month={m} year={y} onDay={setD} onMonth={setM} onYear={setY} bad={refusal?.field === "dob"} />}
-            <Text style={st.label}>Class this year</Text>
+            <Text style={st.label}>{t("Class this year")}</Text>
             <Chips
               items={[...CLASSES, OTHER]}
               value={cls}
@@ -225,15 +228,14 @@ function Form({ onSent }: { onSent: () => void }) {
                 setCls(c);
                 setStream("");
               }}
-              format={(c) => (c === OTHER ? "Other" : `Class ${c}`)}
+              format={(c) => (c === OTHER ? t("Other") : t("Class {c}", { c }))}
             />
             {guest ? (
               <>
                 <Text style={st.hint}>
-                  For KIDS office staff, school teachers and core members. You see the app as a student of the class you
-                  choose below, and you are never counted as a student.
+                  {t("For KIDS office staff, school teachers and core members. You see the app as a student of the class you choose below, and you are never counted as a student.")}
                 </Text>
-                <Text style={st.label}>See the app as</Text>
+                <Text style={st.label}>{t("See the app as")}</Text>
                 <Chips
                   items={CLASSES}
                   value={viewAs}
@@ -241,13 +243,13 @@ function Form({ onSent }: { onSent: () => void }) {
                     setViewAs(c);
                     setStream("");
                   }}
-                  format={(c) => `Class ${c}`}
+                  format={(c) => t("Class {c}", { c })}
                 />
               </>
             ) : null}
             {senior ? (
               <>
-                <Text style={st.label}>Stream</Text>
+                <Text style={st.label}>{t("Stream")}</Text>
                 <Chips items={STREAMS} value={stream} onChange={setStream} />
               </>
             ) : null}
@@ -256,12 +258,12 @@ function Form({ onSent }: { onSent: () => void }) {
             ) : null}
             {/* Already on the register at ANOTHER school: the family may say it is a different child. */}
             {refusal?.notMe ? (
-              <Btn label={busy ? "Sending" : "This is not me — send my registration"} kind="outline" busy={busy} onPress={() => send(true)} />
+              <Btn label={t(busy ? "Sending" : "This is not me — send my registration")} kind="outline" busy={busy} onPress={() => send(true)} />
             ) : null}
             {/* Always tappable: a Next that silently does nothing reads as broken.
                 If something is missing, it says what. */}
             <Btn
-              label="Next"
+              label={t("Next")}
               onPress={() => {
                 const missing =
                   name.trim().length < 2
@@ -279,16 +281,16 @@ function Form({ onSent }: { onSent: () => void }) {
                 if (!missing) setStep(guest ? 2 : 1);
               }}
             />
-            {guest ? null : <Btn label="Sat a KIDS exam before? Find my User ID" kind="quiet" onPress={() => router.push("/find-id")} />}
+            {guest ? null : <Btn label={t("Sat a KIDS exam before? Find my User ID")} kind="quiet" onPress={() => router.push("/find-id")} />}
           </>
         ) : step === 1 ? (
           <>
-            <Text style={st.lead}>Choose your school from the list. If it is not there, ask your teacher to contact KIDS.</Text>
+            <Text style={st.lead}>{t("Choose your school from the list. If it is not there, ask your teacher to contact KIDS.")}</Text>
             <View style={s.search}>
               <Search size={20} color={color.inkMuted} />
-              <TextInput value={query} onChangeText={setQuery} placeholder="Search your school" placeholderTextColor={color.inkFaint} style={s.searchInput} accessibilityLabel="Search your school" />
+              <TextInput value={query} onChangeText={setQuery} placeholder={t("Search your school")} placeholderTextColor={color.inkFaint} style={s.searchInput} accessibilityLabel={t("Search your school")} />
             </View>
-            {schools === null ? <Text style={st.hint}>Loading the schools…</Text> : null}
+            {schools === null ? <Text style={st.hint}>{t("Loading the schools…")}</Text> : null}
             {shown.map((sc) => {
               const on = school?.centre_code === sc.centre_code && school?.school_code === sc.school_code;
               return (
@@ -305,27 +307,27 @@ function Form({ onSent }: { onSent: () => void }) {
             {refusal?.field === "school" ? <Refusal message={refusal.message} /> : null}
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Btn label="Back" kind="outline" onPress={() => setStep(0)} />
+                <Btn label={t("Back")} kind="outline" onPress={() => setStep(0)} />
               </View>
               <View style={{ flex: 1.4 }}>
-                <Btn label="Next" onPress={() => (school ? setStep(2) : setRefusal({ field: "school", message: "Tap your school in the list." }))} />
+                <Btn label={t("Next")} onPress={() => (school ? setStep(2) : setRefusal({ field: "school", message: "Tap your school in the list." }))} />
               </View>
             </View>
           </>
         ) : (
           <>
             <View style={s.review}>
-              <Text style={st.label}>You are sending</Text>
+              <Text style={st.label}>{t("You are sending")}</Text>
               <Text style={st.lead}>{name}</Text>
               {guest ? (
                 <Text style={st.hint}>
-                  Staff / teacher · sees Class {viewAs}
+                  {t("Staff / teacher")} · {t("sees Class {c}", { c: viewAs })}
                   {senior ? ` · ${stream}` : ""}
                 </Text>
               ) : (
                 <>
                   <Text style={st.hint}>
-                    Born {d}-{m}-{y} · Class {cls}
+                    {t("Born {date}", { date: `${d}-${m}-${y}` })} · {t("Class {c}", { c: cls })}
                     {senior ? ` · ${stream}` : ""}
                   </Text>
                   <Text style={st.hint}>
@@ -342,10 +344,10 @@ function Form({ onSent }: { onSent: () => void }) {
             {refusal ? <Refusal message={refusal.message} /> : null}
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Btn label="Back" kind="outline" onPress={() => setStep(guest ? 0 : 1)} />
+                <Btn label={t("Back")} kind="outline" onPress={() => setStep(guest ? 0 : 1)} />
               </View>
               <View style={{ flex: 1.4 }}>
-                <Btn label={busy ? "Sending" : "Send to KIDS"} busy={busy} onPress={() => send()} />
+                <Btn label={t(busy ? "Sending" : "Send to KIDS")} busy={busy} onPress={() => send()} />
               </View>
             </View>
           </>

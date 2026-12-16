@@ -5,6 +5,7 @@ import { Btn, Loading, s } from "@/components/kit";
 import QuestionPlayer, { type PlayCard } from "@/components/QuestionPlayer";
 import { useSession } from "@/lib/session";
 import { color } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * Today's five, played — the website's /app/set.
@@ -20,6 +21,7 @@ type SetModel =
 
 export default function TodaysFive() {
   const { call } = useSession();
+  const t = useT();
   const [data, setData] = useState<SetModel | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -44,15 +46,15 @@ export default function TodaysFive() {
   if (failed) {
     return (
       <View style={{ flex: 1, backgroundColor: color.cream, padding: 24, justifyContent: "center", gap: 14 }}>
-        <Text style={[s.line, { textAlign: "center" }]}>No connection. Your answers so far are kept.</Text>
+        <Text style={[s.line, { textAlign: "center" }]}>{t("No connection. Your answers so far are kept.")}</Text>
         <Btn
-          label="Try again"
+          label={t("Try again")}
           onPress={() => {
             setFailed(false);
             setAttempt((a) => a + 1);
           }}
         />
-        <Btn label="Back" kind="quiet" onPress={() => router.back()} />
+        <Btn label={t("Back")} kind="quiet" onPress={() => router.back()} />
       </View>
     );
   }

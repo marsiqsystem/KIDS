@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { SvgXml } from "react-native-svg";
 import VideoEmbed from "@/components/VideoEmbed";
 import type { InteractiveTemplate, LearnCard } from "@/lib/record";
 import { color, font, radius } from "@/theme";
 import { pc } from "./parts";
+import { useT } from "@/lib/lang";
 
 /**
  * Learn it — the website's LearnIt.tsx, natively. One card per chapter the
@@ -42,37 +44,38 @@ export function LearnIt({ cards, onLayoutCard }: { cards: LearnCard[]; onLayoutC
 }
 
 function Card({ card }: { card: LearnCard }) {
+  const t = useT();
   return (
     <View style={s.card}>
       <View style={s.head}>
         <Text style={s.section}>{card.section}</Text>
         <Text style={s.chapter}>{card.chapter}</Text>
         <Text style={s.small}>
-          {card.correct} of {card.total} on your paper
+          {t("{got} of {total} on your paper", { got: String(card.correct), total: String(card.total) })}
         </Text>
       </View>
 
       <View style={s.trick}>
         <Text style={{ color: color.gold, fontSize: 16 }}>★</Text>
         <View style={{ flex: 1 }}>
-          <Text style={[s.kicker, { color: pc.goldInk }]}>The trick</Text>
+          <Text style={[s.kicker, { color: pc.goldInk }]}>{t("The trick")}</Text>
           <Text style={s.body}>{card.trick}</Text>
         </View>
       </View>
 
       <View style={s.part}>
-        <Text style={[s.kicker, { color: color.maroon, marginBottom: 8 }]}>Practice · {TEMPLATE_LABEL[card.template]}</Text>
+        <Text style={[s.kicker, { color: color.maroon, marginBottom: 8 }]}>{t("Practice")} · {t(TEMPLATE_LABEL[card.template])}</Text>
         <Activity card={card} />
       </View>
 
       {card.videoId ? (
         <View style={s.part}>
-          <Text style={[s.kicker, { color: color.maroon, marginBottom: 8 }]}>Video lesson</Text>
+          <Text style={[s.kicker, { color: color.maroon, marginBottom: 8 }]}>{t("Video lesson")}</Text>
           <VideoEmbed videoId={card.videoId} language={card.videoLanguage} duration={null} start={null} />
         </View>
       ) : (
         <View style={[s.part, { backgroundColor: color.creamSurface }]}>
-          <Text style={s.small}>No video for this chapter yet. The trick and the practice above are the whole lesson.</Text>
+          <Text style={s.small}>{t("No video for this chapter yet. The trick and the practice above are the whole lesson.")}</Text>
         </View>
       )}
     </View>
@@ -146,6 +149,7 @@ function useFlash<T>() {
 }
 
 function MatchPairs({ prompt, data }: { prompt: string; data: Record<string, unknown> }) {
+  const t = useT();
   const pairs = useMemo(() => (data.pairs ?? []) as { left: string; right: string }[], [data]);
   const rights = useMemo(() => shuffled(pairs.map((p) => p.right), prompt), [pairs, prompt]);
   const [picked, setPicked] = useState<string | null>(null);
@@ -185,12 +189,13 @@ function MatchPairs({ prompt, data }: { prompt: string; data: Record<string, unk
           })}
         </View>
       </View>
-      <Text style={s.state}>{finished ? "All matched — well done." : picked ? "Now tap what it goes with." : "Tap one on the left, then its partner on the right."}</Text>
+      <Text style={s.state}>{t(finished ? "All matched — well done." : picked ? "Now tap what it goes with." : "Tap one on the left, then its partner on the right.")}</Text>
     </View>
   );
 }
 
 function SortBins({ prompt, data }: { prompt: string; data: Record<string, unknown> }) {
+  const t = useT();
   const bins = (data.bins ?? []) as string[];
   const items = useMemo(() => (data.items ?? []) as { label: string; bin: string }[], [data]);
   const order = useMemo(() => shuffled(items, prompt), [items, prompt]);
@@ -210,10 +215,10 @@ function SortBins({ prompt, data }: { prompt: string; data: Record<string, unkno
     return (
       <View style={{ gap: 10 }}>
         <Text style={[s.state, { fontSize: 15, color: color.ink }]}>
-          {right} of {items.length} sorted correctly.
+          {t("{got} of {total} sorted correctly.", { got: String(right), total: String(items.length) })}
         </Text>
         <Pill
-          label="Start again"
+          label={t("Start again")}
           state="alt"
           onPress={() => {
             setAt(0);
@@ -231,7 +236,7 @@ function SortBins({ prompt, data }: { prompt: string; data: Record<string, unkno
       </View>
       {flash === "no" ? (
         <Text style={[s.state, { color: color.maroon }]}>
-          It belongs in <Text style={{ fontFamily: font.bodyBold }}>{current.bin}</Text>.
+          {t("It belongs in")} <Text style={{ fontFamily: font.bodyBold }}>{current.bin}</Text>.
         </Text>
       ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -242,13 +247,14 @@ function SortBins({ prompt, data }: { prompt: string; data: Record<string, unkno
         ))}
       </View>
       <Text style={s.state}>
-        {at + 1} of {items.length}
+        {t("{got} of {asked}", { got: String(at + 1), asked: String(items.length) })}
       </Text>
     </View>
   );
 }
 
 function TrueFalse({ prompt, data }: { prompt: string; data: Record<string, unknown> }) {
+  const t = useT();
   const items = (data.items ?? []) as { statement: string; is_true: boolean; why?: string }[];
   const [answers, setAnswers] = useState<Record<number, boolean>>({});
   return (
@@ -264,15 +270,15 @@ function TrueFalse({ prompt, data }: { prompt: string; data: Record<string, unkn
             {!answered ? (
               <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <Pill label="True" state="alt" onPress={() => setAnswers((a) => ({ ...a, [i]: true }))} />
+                  <Pill label={t("True")} state="alt" onPress={() => setAnswers((a) => ({ ...a, [i]: true }))} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Pill label="False" state="alt" onPress={() => setAnswers((a) => ({ ...a, [i]: false }))} />
+                  <Pill label={t("False")} state="alt" onPress={() => setAnswers((a) => ({ ...a, [i]: false }))} />
                 </View>
               </View>
             ) : (
               <Text style={[s.state, { marginTop: 6, textAlign: "left" }]}>
-                <Text style={{ fontFamily: font.bodyBold, color: color.ink }}>{it.is_true ? "True" : "False"}</Text>
+                <Text style={{ fontFamily: font.bodyBold, color: color.ink }}>{t(it.is_true ? "True" : "False")}</Text>
                 {right ? " — you had it right." : " — you said the other one."}
                 {it.why ? ` ${it.why}` : ""}
               </Text>
@@ -285,6 +291,7 @@ function TrueFalse({ prompt, data }: { prompt: string; data: Record<string, unkn
 }
 
 function OddOneOut({ prompt, data }: { prompt: string; data: Record<string, unknown> }) {
+  const t = useT();
   const items = (data.items ?? []) as string[];
   const odd = Number(data.odd ?? -1);
   const because = String(data.because ?? "");
@@ -297,7 +304,7 @@ function OddOneOut({ prompt, data }: { prompt: string; data: Record<string, unkn
       ))}
       {pick !== null ? (
         <Text style={[s.state, { textAlign: "left" }]}>
-          {pick === odd ? "That is the one. " : `The odd one out is “${items[odd]}”. `}
+          {pick === odd ? `${t("That is the one.")} ` : `${t("The odd one out is “{x}”.", { x: items[odd] })} `}
           {because}
         </Text>
       ) : null}
@@ -307,6 +314,7 @@ function OddOneOut({ prompt, data }: { prompt: string; data: Record<string, unkn
 
 /** For the templates not playable yet: the material, with the answer behind a tap. */
 function StudyCard({ card, prompt }: { card: LearnCard; prompt: string }) {
+  const t = useT();
   const [show, setShow] = useState(false);
   const d = card.data;
   const body = (() => {
@@ -342,7 +350,7 @@ function StudyCard({ card, prompt }: { card: LearnCard; prompt: string }) {
           ))}
         </View>
       )}
-      <Pill label={show ? "Hide the answers" : "Show the answers"} state="alt" onPress={() => setShow(!show)} />
+      <Pill label={t(show ? "Hide the answers" : "Show the answers")} state="alt" onPress={() => setShow(!show)} />
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, Check, Lightbulb, VideoOff, X } from "lucide-react-native";
@@ -8,6 +9,7 @@ import VideoEmbed from "@/components/VideoEmbed";
 import { useScreen } from "@/hooks/useScreen";
 import { useSession } from "@/lib/session";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * One chapter — the website's /app/learn/[key] (board 07, 2C): the trick, the
@@ -34,6 +36,7 @@ export default function ChapterScreen() {
   const insets = useSafeAreaInsets();
   const { call } = useSession();
   const { data, failed } = useScreen<ChapterModel>(`/learn/${encodeURIComponent(key)}`);
+  const t = useT();
   const [asked, setAsked] = useState<"no" | "busy" | "yes" | "failed">("no");
 
   if (!data) return failed ? <Offline show /> : <Loading />;
@@ -51,7 +54,7 @@ export default function ChapterScreen() {
   return (
     <Screen pad={false} top={data.hue}>
       <View style={[styles.hero, { backgroundColor: data.hue, paddingTop: insets.top + 6 }]}>
-        <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel="Back to Learn" hitSlop={6}>
+        <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel={t("Back to Learn")} hitSlop={6}>
           <ArrowLeft size={24} color={color.white} />
         </Pressable>
         <Text style={styles.subject}>{data.section}</Text>
@@ -67,13 +70,13 @@ export default function ChapterScreen() {
           // Some chapters have no explainer filmed. Said plainly; the written
           // explanations stand on their own.
           <Card tone="dashed" style={{ alignItems: "center", gap: 10 }}>
-            <Empty title="No video yet" icon={<VideoOff size={30} color={color.teal} />} />
+            <Empty title={t("No video yet")} icon={<VideoOff size={30} color={color.teal} />} />
             {asked === "yes" ? (
-              <Text style={s.line}>KIDS has your request for this chapter.</Text>
+              <Text style={s.line}>{t("KIDS has your request for this chapter.")}</Text>
             ) : (
               <>
-                <Btn label="Ask for a video" kind="outline" small busy={asked === "busy"} onPress={askForVideo} />
-                {asked === "failed" ? <Text style={s.line}>No connection. Try again.</Text> : null}
+                <Btn label={t("Ask for a video")} kind="outline" small busy={asked === "busy"} onPress={askForVideo} />
+                {asked === "failed" ? <Text style={s.line}>{t("No connection. Try again.")}</Text> : null}
               </>
             )}
           </Card>
@@ -83,7 +86,7 @@ export default function ChapterScreen() {
           <View style={styles.trick}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Lightbulb size={18} color={color.maroonDeep} />
-              <Text style={styles.trickHead}>The trick</Text>
+              <Text style={styles.trickHead}>{t("The trick")}</Text>
             </View>
             <Text style={styles.trickBody}>{data.trick}</Text>
           </View>
@@ -97,14 +100,14 @@ export default function ChapterScreen() {
           ].map(([n, label]) => (
             <View key={label} style={styles.stat}>
               <Text style={styles.statN}>{n}</Text>
-              <Text style={s.meta}>{label}</Text>
+              <Text style={s.meta}>{t(String(label))}</Text>
             </View>
           ))}
         </View>
 
         {data.total > 0 ? (
           <Card>
-            <Text style={s.label}>Questions in this chapter</Text>
+            <Text style={s.label}>{t("Questions in this chapter")}</Text>
             <View style={{ marginTop: 6 }}>
               {data.questions.map((q) => (
                 <View key={q.id} style={styles.q}>
@@ -121,11 +124,11 @@ export default function ChapterScreen() {
                     {q.stem}
                   </Text>
                   {q.state === "new" ? (
-                    <Text style={[styles.tag, { backgroundColor: color.newWash, color: color.royalBlue }]}>New</Text>
+                    <Text style={[styles.tag, { backgroundColor: color.newWash, color: color.royalBlue }]}>{t("New")}</Text>
                   ) : q.state === "right" ? (
-                    <Text style={[styles.tag, { backgroundColor: color.creamMuted, color: color.inkMuted }]}>Right · {q.on}</Text>
+                    <Text style={[styles.tag, { backgroundColor: color.creamMuted, color: color.inkMuted }]}>{t("Right")} · {q.on}</Text>
                   ) : (
-                    <Text style={[styles.tag, { backgroundColor: color.goldWash, color: color.maroonDeep }]}>Again</Text>
+                    <Text style={[styles.tag, { backgroundColor: color.goldWash, color: color.maroonDeep }]}>{t("Again")}</Text>
                   )}
                 </View>
               ))}
@@ -133,15 +136,15 @@ export default function ChapterScreen() {
           </Card>
         ) : (
           <Card tone="dashed">
-            <Empty title="Nothing here yet" line="This chapter has no questions loaded." />
+            <Empty title={t("Nothing here yet")} line={t("This chapter has no questions loaded.")} />
           </Card>
         )}
 
         {data.total > 0 ? (
           <>
-            <Text style={[s.line, { textAlign: "center" }]}>Practice here never breaks your streak.</Text>
+            <Text style={[s.line, { textAlign: "center" }]}>{t("Practice here never breaks your streak.")}</Text>
             <Btn
-              label={`Practise · ${data.total} question${data.total === 1 ? "" : "s"}`}
+              label={`${t("Practise")} · ${t(data.total === 1 ? "1 question" : "{n} questions", { n: data.total })}`}
               onPress={() => router.push({ pathname: "/practice/[key]", params: { key: data.key } })}
             />
           </>

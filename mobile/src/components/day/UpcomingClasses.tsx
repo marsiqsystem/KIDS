@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { CalendarDays } from "lucide-react-native";
 import { color, font, radius } from "@/theme";
+import { dateLocale, useT } from "@/lib/lang";
 
 /**
  * "Coming up" on Home, under the Next class card (6 Dec 2026) - the website's
@@ -13,15 +14,16 @@ import { color, font, radius } from "@/theme";
 export type UpcomingClass = { id: string; title: string; subject: string | null; startsAt: string; minutes: number };
 
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", ...o }).format(new Date(iso));
+  new Intl.DateTimeFormat(dateLocale(), { timeZone: "Asia/Kolkata", ...o }).format(new Date(iso));
 
 export default function UpcomingClasses({ list }: { list: UpcomingClass[] | null | undefined }) {
+  const t = useT();
   if (!list?.length) return null;
   return (
-    <View style={s.card} accessibilityLabel="Classes coming up">
+    <View style={s.card} accessibilityLabel={t("Classes coming up")}>
       <View style={s.head}>
         <CalendarDays size={14} color={color.maroon} />
-        <Text style={s.headText}>Coming up</Text>
+        <Text style={s.headText}>{t("Coming up")}</Text>
       </View>
       {list.map((c, i) => (
         <Pressable
@@ -38,7 +40,7 @@ export default function UpcomingClasses({ list }: { list: UpcomingClass[] | null
             </Text>
             <Text style={s.when}>
               {fmt(c.startsAt, { hour: "numeric", minute: "2-digit", hour12: true })}
-              {c.subject ? ` · ${c.subject}` : ""} · {c.minutes} min
+              {c.subject ? ` · ${c.subject}` : ""} · {t("{n} min", { n: c.minutes })}
             </Text>
           </View>
         </Pressable>

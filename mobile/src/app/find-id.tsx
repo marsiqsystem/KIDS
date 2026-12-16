@@ -9,6 +9,7 @@ import { findSchools } from "@/lib/school-search";
 import { deviceId } from "@/lib/session";
 import { step } from "@/lib/doorlog";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * Find my User ID (26 Nov 2026) — for a student who sat a KIDS exam and has
@@ -24,6 +25,7 @@ type Way = { label: string; to: "claim" | "reset" | "ask" | "signin" };
 type Found = { uid: string; class: string; school_name: string; centre_name: string; next: Way };
 
 export default function FindId() {
+  const t = useT();
   const [name, setName] = useState("");
   const [d, setD] = useState("");
   const [m, setM] = useState("");
@@ -77,17 +79,17 @@ export default function FindId() {
       <View style={{ flex: 1, backgroundColor: color.cream }}>
         <DoorBar title="Find my User ID" />
         <ScrollView contentContainerStyle={st.body}>
-          <Text style={st.lead}>{found.length === 1 ? "Your User ID" : "Is it one of these?"}</Text>
+          <Text style={st.lead}>{t(found.length === 1 ? "Your User ID" : "Is it one of these?")}</Text>
           {found.map((f) => (
             <View key={f.uid} style={s.card}>
               <Text style={s.uid}>{grouped(f.uid)}</Text>
               <Text style={st.hint}>
-                Class {f.class} · {f.school_name} · {f.centre_name}
+                {t("Class {c}", { c: f.class })} · {f.school_name} · {f.centre_name}
               </Text>
-              <Btn label={f.next.label} onPress={() => go(f)} />
+              <Btn label={t(f.next.label)} onPress={() => go(f)} />
             </View>
           ))}
-          <Text style={st.hint}>Write your User ID down — you need it every time you sign in.</Text>
+          <Text style={st.hint}>{t("Write your User ID down — you need it every time you sign in.")}</Text>
         </ScrollView>
       </View>
     );
@@ -97,10 +99,10 @@ export default function FindId() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.cream }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <DoorBar title="Find my User ID" />
       <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
-        <Text style={st.hint}>For students who sat a KIDS exam and have lost their KIDS card. Type your name as it was on your admit card.</Text>
+        <Text style={st.hint}>{t("For students who sat a KIDS exam and have lost their KIDS card. Type your name as it was on your admit card.")}</Text>
         <Field label="Your name" value={name} onChangeText={setName} autoCapitalize="words" placeholder="Student's own name, not the school" bad={refusal?.field === "name"} />
         <DobFields day={d} month={m} year={y} onDay={setD} onMonth={setM} onYear={setY} bad={refusal?.field === "dob"} />
-        <Text style={st.label}>School</Text>
+        <Text style={st.label}>{t("School")}</Text>
         {school ? (
           <View style={[s.school, s.schoolOn]}>
             <View style={{ flex: 1 }}>
@@ -112,9 +114,9 @@ export default function FindId() {
         ) : null}
         <View style={s.search}>
           <Search size={20} color={color.inkMuted} />
-          <TextInput value={query} onChangeText={setQuery} placeholder="Search your school" placeholderTextColor={color.inkFaint} style={s.searchInput} accessibilityLabel="Search your school" />
+          <TextInput value={query} onChangeText={setQuery} placeholder={t("Search your school")} placeholderTextColor={color.inkFaint} style={s.searchInput} accessibilityLabel={t("Search your school")} />
         </View>
-        {schools === null ? <Text style={st.hint}>Loading the schools…</Text> : null}
+        {schools === null ? <Text style={st.hint}>{t("Loading the schools…")}</Text> : null}
         {shown.map((sc) => (
           <Pressable
             key={`${sc.centre_code}|${sc.school_code}`}
@@ -131,8 +133,8 @@ export default function FindId() {
           </Pressable>
         ))}
         {refusal ? <Refusal message={refusal.message} /> : null}
-        {refusal?.field === "name" ? <Btn label="Never sat a KIDS exam? Register" kind="outline" onPress={() => router.replace("/register")} /> : null}
-        <Btn label={busy ? "Finding" : "Find my User ID"} busy={busy} disabled={!ready} onPress={find} />
+        {refusal?.field === "name" ? <Btn label={t("Never sat a KIDS exam? Register")} kind="outline" onPress={() => router.replace("/register")} /> : null}
+        <Btn label={t(busy ? "Finding" : "Find my User ID")} busy={busy} disabled={!ready} onPress={find} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

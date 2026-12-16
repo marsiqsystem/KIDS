@@ -9,6 +9,7 @@ import { istClock, useServerCountdown } from "@/lib/clock";
 import { useSession } from "@/lib/session";
 import { forget, readJson, writeJson } from "@/lib/store";
 import { clearSitting, isSitting, markSitting } from "@/lib/sitting";
+import { translate, getLang } from "@/lib/lang";
 
 /**
  * The real exam — the website's LiveExam (src/components/portal/LiveExam.tsx),
@@ -119,7 +120,7 @@ export default function LiveExam({ m, onFinished }: { m: PaperModel; onFinished:
         compulsory: Offer["compulsory"];
       }>("start");
       if (status !== 200 || !data.ok) {
-        setError(data.message ?? "Something went wrong opening your paper.");
+        setError(translate(data.message ?? "Something went wrong opening your paper.", getLang()));
         setStage("error");
         return;
       }
@@ -158,7 +159,7 @@ export default function LiveExam({ m, onFinished }: { m: PaperModel; onFinished:
         setStage("live");
         return;
       }
-      setError("We could not reach the exam. Check your signal and try again.");
+      setError(translate("We could not reach the exam. Check your signal and try again.", getLang()));
       setStage("error");
     }
   }, [exam, readCache, cacheKey, onFinished]);
@@ -206,7 +207,7 @@ export default function LiveExam({ m, onFinished }: { m: PaperModel; onFinished:
       if (status === 409 || status === 403) {
         // Not a signal problem, so it must not be shown as one: the paper was
         // moved to another phone, or this one can no longer save. Say so and stop.
-        throw Object.assign(new Error("refused"), { refused: data.message ?? "This phone can no longer save your paper." });
+        throw Object.assign(new Error("refused"), { refused: translate(data.message ?? "This phone can no longer save your paper.", getLang()) });
       }
       if (status !== 200) throw new Error(String(status));
       return data;
@@ -282,12 +283,12 @@ export default function LiveExam({ m, onFinished }: { m: PaperModel; onFinished:
     try {
       const { status, data } = await exam("subjects", { subjects });
       if (status !== 200) {
-        setError(data.message ?? "That did not go through. Try again.");
+        setError(translate(data.message ?? "That did not go through. Try again.", getLang()));
         return;
       }
       await start();
     } catch {
-      setError("We could not reach the exam. Check your signal and try again.");
+      setError(translate("We could not reach the exam. Check your signal and try again.", getLang()));
     }
   };
 
@@ -300,7 +301,7 @@ export default function LiveExam({ m, onFinished }: { m: PaperModel; onFinished:
       <>
         <NoCapture />
         <ChooseSubjects
-          paperLine={m.classLabel ? `${m.label} · Class ${m.classLabel}` : m.label}
+          paperLine={m.classLabel ? `${m.label} · ${translate("Class {c}", getLang(), { c: m.classLabel })}` : m.label}
           choose={offer.choose}
           optional={offer.optional}
           compulsory={offer.compulsory}

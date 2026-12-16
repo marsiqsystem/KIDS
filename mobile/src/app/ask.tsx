@@ -10,6 +10,7 @@ import { step } from "@/lib/doorlog";
 import CardScan from "@/components/CardScan";
 import { deviceId } from "@/lib/session";
 import { color } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * Ask KIDS to open my account — for a child on the register who cannot claim
@@ -24,6 +25,7 @@ import { color } from "@/theme";
 const OFFICE_EMAIL = "kids.kol.org2003@gmail.com";
 
 export default function Ask() {
+  const t = useT();
   const params = useLocalSearchParams<{ id?: string; day?: string; month?: string; year?: string }>();
   const { door, opening, again } = useDoorWatch();
   const [uid, setUid] = useState(String(params.id ?? "").replace(/\D/g, "").slice(0, 9));
@@ -68,7 +70,7 @@ export default function Ask() {
         ) : waiting ? (
           <>
             <Notice icon={<Hourglass size={20} color={color.maroon} />} title="Your request is with the KIDS office">
-              When they approve it, this app opens your account by itself. You can close the app — it opens next time you do.
+              {t("When they approve it, this app opens your account by itself. You can close the app — it opens next time you do.")}
             </Notice>
             <Text style={st.lead}>User ID {grouped(door.uid)} · asked as {door.typedName}</Text>
           </>
@@ -76,10 +78,10 @@ export default function Ask() {
           <>
             {refused ? (
               <Notice icon={<CircleX size={20} color={color.maroon} />} title="The office did not approve your request" tone="maroon">
-                {refused.reason ? `They wrote: “${refused.reason}”` : "Check your details and ask again, or write to the office."}
+                {refused.reason ? t("They wrote: “{reason}”", { reason: refused.reason }) : t("Check your details and ask again, or write to the office.")}
               </Notice>
             ) : (
-              <Text style={st.lead}>The KIDS office checks who you are and opens your account on this phone. Fill in what your school knows you by.</Text>
+              <Text style={st.lead}>{t("The KIDS office checks who you are and opens your account on this phone. Fill in what your school knows you by.")}</Text>
             )}
             <Field label="User ID" value={grouped(digits)} onChangeText={setUid} keyboardType="number-pad" placeholder="000 000 000" maxLength={11} hint="The 9-digit number on your KIDS card." bad={refusal?.field === "uid"} />
             {digits.length !== 9 ? <CardScan screen="ask" onUid={setUid} /> : null}
@@ -87,11 +89,11 @@ export default function Ask() {
             <Field label="Father's or guardian's name" value={father} onChangeText={setFather} autoCapitalize="words" bad={refusal?.field === "father"} />
             <Field label="Family mobile number" value={phone} onChangeText={(v) => setPhone(v.replace(/[^\d+ ]/g, ""))} keyboardType="phone-pad" placeholder="10 digits" bad={refusal?.field === "phone"} />
             {refusal ? <Refusal message={refusal.message} /> : null}
-            <Btn label={busy ? "Sending" : "Send to the KIDS office"} busy={busy} disabled={digits.length !== 9 || !name || !father || !phone} onPress={send} />
+            <Btn label={t(busy ? "Sending" : "Send to the KIDS office")} busy={busy} disabled={digits.length !== 9 || !name || !father || !phone} onPress={send} />
           </>
         )}
         <View style={{ marginTop: 8 }}>
-          <Row icon={<Mail size={20} color={color.maroon} />} title={OFFICE_EMAIL} line="Or write to the office" onPress={() => Linking.openURL(`mailto:${OFFICE_EMAIL}`)} />
+          <Row icon={<Mail size={20} color={color.maroon} />} title={OFFICE_EMAIL} line={t("Or write to the office")} onPress={() => Linking.openURL(`mailto:${OFFICE_EMAIL}`)} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

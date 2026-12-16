@@ -1,5 +1,6 @@
 import { Text, View } from "react-native";
 import { Card, Hero, Screen, s } from "@/components/kit";
+import { useT } from "@/lib/lang";
 
 /**
  * A tab whose native screen is not built yet. Says so, plainly, rather than
@@ -7,12 +8,13 @@ import { Card, Hero, Screen, s } from "@/components/kit";
  * an unfinished screen from a broken one.
  */
 export default function NotYet({ title, what }: { title: string; what: string }) {
+  const t = useT();
   return (
     <Screen pad={false}>
       <Hero title={title} />
       <View style={{ paddingHorizontal: 16 }}>
         <Card tone="dashed">
-          <Text style={s.h}>Coming in the next update</Text>
+          <Text style={s.h}>{t("Coming in the next update")}</Text>
           <Text style={s.line}>{what}</Text>
         </Card>
       </View>

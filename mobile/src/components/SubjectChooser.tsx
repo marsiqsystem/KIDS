@@ -4,6 +4,7 @@ import { Check } from "lucide-react-native";
 import { Btn, s as kit } from "@/components/kit";
 import { useSession } from "@/lib/session";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 export type Offer = {
   section: string;
@@ -32,6 +33,7 @@ export default function SubjectChooser({
   onSaved: () => void;
 }) {
   const { call } = useSession();
+  const t = useT();
   const [picked, setPicked] = useState<string[]>(chosen);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -45,9 +47,9 @@ export default function SubjectChooser({
     try {
       const res = await call<{ ok: boolean; message?: string }>("/subjects", { method: "POST", body: { sections: picked } });
       if (res.ok) onSaved();
-      else setNote(res.message ?? "That did not save. Try again.");
+      else setNote(t(res.message ?? "That did not save. Try again."));
     } catch {
-      setNote("No connection. Try again.");
+      setNote(t("No connection. Try again."));
     } finally {
       setBusy(false);
     }
@@ -71,7 +73,7 @@ export default function SubjectChooser({
             <View style={{ flex: 1 }}>
               <Text style={kit.rowTitle}>{o.section}</Text>
               <Text style={kit.rowLine}>
-                {o.questions} questions · {o.chapters} chapters{o.videos ? ` · ${o.videos} videos` : ""}
+                {t("{n} questions", { n: o.questions })} · {t("{n} chapters", { n: o.chapters })}{o.videos ? ` · ${t("{n} videos", { n: o.videos })}` : ""}
               </Text>
             </View>
             <View style={[styles.box, on && { backgroundColor: o.hue, borderColor: o.hue }]}>
@@ -81,7 +83,7 @@ export default function SubjectChooser({
         );
       })}
       {note ? <Text style={[kit.line, { color: color.danger }]}>{note}</Text> : null}
-      <Btn label={picked.length ? cta : "Choose at least one"} onPress={save} busy={busy} disabled={!picked.length} />
+      <Btn label={picked.length ? cta : t("Choose at least one")} onPress={save} busy={busy} disabled={!picked.length} />
     </View>
   );
 }

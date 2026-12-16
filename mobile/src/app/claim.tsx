@@ -8,6 +8,7 @@ import { DobFields, DoorBar, Field, Refusal, grouped, st } from "@/components/do
 import { api } from "@/lib/api";
 import { deviceId, useSession } from "@/lib/session";
 import { color } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * Claim your account — for a student already on the register (board 03, 2A),
@@ -23,6 +24,7 @@ type Way = { label: string; to: "claim" | "reset" | "ask" | "signin" | "find" };
 type Refused = { field: string; message: string; next?: Way };
 
 export default function Claim() {
+  const t = useT();
   const { adopt } = useSession();
   const initial = String(useLocalSearchParams<{ id?: string }>().id ?? "").replace(/\D/g, "").slice(0, 9);
   const [uid, setUid] = useState(initial);
@@ -98,10 +100,10 @@ export default function Claim() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.cream }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <DoorBar title="Claim your account" />
+      <DoorBar title={t("Claim your account")} />
       <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
         <Field
-          label="User ID"
+          label={t("User ID")}
           value={grouped(digits)}
           onChangeText={(v) => {
             setUid(v);
@@ -110,7 +112,7 @@ export default function Claim() {
           keyboardType="number-pad"
           placeholder="000 000 000"
           maxLength={11}
-          hint="The 9-digit number on your KIDS card."
+          hint={t("The 9-digit number on your KIDS card.")}
           bad={refusal?.field === "uid"}
           editable={!busy}
         />
@@ -126,19 +128,19 @@ export default function Claim() {
         {checked ? (
           <>
             <DobFields day={d} month={m} year={y} onDay={setD} onMonth={setM} onYear={setY} bad={refusal?.field === "dob"} />
-            <Field label="Family mobile number" value={phone} onChangeText={(v) => setPhone(v.replace(/[^\d+ ]/g, ""))} keyboardType="phone-pad" placeholder="10 digits" hint="So the office can call if something is wrong." bad={refusal?.field === "phone"} />
-            <Field label="Choose a password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="At least 6 characters" bad={refusal?.field === "password"} />
-            <Field label="Type it again" value={again} onChangeText={setAgain} secureTextEntry autoCapitalize="none" autoCorrect={false} bad={refusal?.field === "password"} />
+            <Field label={t("Family mobile number")} value={phone} onChangeText={(v) => setPhone(v.replace(/[^\d+ ]/g, ""))} keyboardType="phone-pad" placeholder={t("10 digits")} hint={t("So the office can call if something is wrong.")} bad={refusal?.field === "phone"} />
+            <Field label={t("Choose a password")} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder={t("At least 6 characters")} bad={refusal?.field === "password"} />
+            <Field label={t("Type it again")} value={again} onChangeText={setAgain} secureTextEntry autoCapitalize="none" autoCorrect={false} bad={refusal?.field === "password"} />
           </>
         ) : null}
         {refusal ? <Refusal message={refusal.message} next={refusal.next} onNext={refusal.next ? () => way(refusal.next!) : undefined} /> : null}
         <View style={{ marginTop: 4, gap: 10 }}>
           {checked ? (
-            <Btn label={busy ? "Opening" : "Open my account"} busy={busy} disabled={!d || !m || y.length !== 4 || !phone || !password || !again} onPress={claim} />
+            <Btn label={t(busy ? "Opening" : "Open my account")} busy={busy} disabled={!d || !m || y.length !== 4 || !phone || !password || !again} onPress={claim} />
           ) : (
             <>
-              <Btn label={busy ? "Checking" : "Continue"} busy={busy} disabled={digits.length !== 9} onPress={() => check()} />
-              <Btn label="Lost your KIDS card? Find my User ID" kind="outline" onPress={() => router.push("/find-id")} />
+              <Btn label={t(busy ? "Checking" : "Continue")} busy={busy} disabled={digits.length !== 9} onPress={() => check()} />
+              <Btn label={t("Lost your KIDS card? Find my User ID")} kind="outline" onPress={() => router.push("/find-id")} />
             </>
           )}
         </View>

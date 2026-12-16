@@ -1,7 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { router } from "expo-router";
 import { ChevronRight, Radio, Video } from "lucide-react-native";
 import { color, font, radius } from "@/theme";
+import { dateLocale, getLang, translate, useT } from "@/lib/lang";
 
 /**
  * The next class, on Home — the website's NextClass (board 12, 1B). Nothing at
@@ -10,16 +12,17 @@ import { color, font, radius } from "@/theme";
  */
 export type NextClassModel = { id: string; title: string; subject: string | null; startsAt: string; startedAt: string | null; minutes: number };
 
-const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", ...o }).format(new Date(iso));
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dateLocale(), { timeZone: "Asia/Kolkata", ...o }).format(new Date(iso));
 const time = (iso: string) => fmt(iso, { hour: "numeric", minute: "2-digit", hour12: true });
 function when(iso: string): string {
   const day = (d: string) => fmt(d, { year: "numeric", month: "2-digit", day: "2-digit" });
-  if (day(iso) === day(new Date().toISOString())) return `today ${time(iso)}`;
+  if (day(iso) === day(new Date().toISOString())) return translate("today {time}", getLang(), { time: time(iso) });
   // With the date: a weekday alone could be this week or next month.
   return `${fmt(iso, { weekday: "long", day: "numeric", month: "short" })} ${time(iso)}`;
 }
 
 export default function NextClass({ c }: { c: NextClassModel | null | undefined }) {
+  const t = useT();
   if (!c) return null;
   const open = Boolean(c.startedAt);
   return (
@@ -27,25 +30,25 @@ export default function NextClass({ c }: { c: NextClassModel | null | undefined 
       onPress={() => router.push({ pathname: "/class/[id]", params: { id: c.id } })}
       style={[s.card, open && s.live]}
       accessibilityRole="button"
-      accessibilityLabel={open ? `${c.title}. Class is open now. Join` : `${c.title}. Next class`}
+      accessibilityLabel={open ? `${c.title}. ${t("Class is open now")}. ${t("Join")}` : `${c.title}. ${t("Next class")}`}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         {open ? <View style={s.dot} /> : <Video size={14} color={color.goldLight} />}
-        <Text style={s.top}>{open ? "Class is open now" : "Next class"}</Text>
+        <Text style={s.top}>{open ? t("Class is open now") : t("Next class")}</Text>
       </View>
       <Text style={s.title}>{c.title}</Text>
       <Text style={s.when}>
         {c.subject ? `${c.subject} · ` : ""}
-        {open ? `started ${time(c.startedAt!)}` : when(c.startsAt)} · {c.minutes} min
+        {open ? t("started {time}", { time: time(c.startedAt!) }) : when(c.startsAt)} · {t("{n} min", { n: c.minutes })}
       </Text>
       {open ? (
         <View style={s.join}>
           <Radio size={18} color={color.maroonDeep} />
-          <Text style={s.joinText}>Join</Text>
+          <Text style={s.joinText}>{t("Join")}</Text>
         </View>
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Text style={s.who}>The room opens when your teacher opens it</Text>
+          <Text style={s.who}>{t("The room opens when your teacher opens it")}</Text>
           <ChevronRight size={14} color={color.goldLight} />
         </View>
       )}

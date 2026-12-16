@@ -8,6 +8,8 @@ import { api, useKeepAlive } from "@/lib/api";
 import { findSchools } from "@/lib/school-search";
 import { useSession } from "@/lib/session";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
+import { serverText } from "@/lib/server-text";
 
 /**
  * "My details are wrong" — the website's /app/profile/details, natively.
@@ -34,10 +36,11 @@ const STREAMS = ["Arts", "Commerce", "Science"];
 export default function DetailsScreen() {
   useKeepAlive();
   const { data, failed, reload } = useScreen<Details>("/details");
+  const t = useT();
   if (!data) {
     return (
       <View style={{ flex: 1, backgroundColor: color.cream }}>
-        <Head title="Ask to change" />
+        <Head title={t("Ask to change")} />
         {failed ? <Offline show /> : <Loading />}
       </View>
     );
@@ -49,6 +52,7 @@ export default function DetailsScreen() {
 
 function DetailsForm({ current, asked, reload }: { current: Details["current"]; asked: Details["asked"]; reload: () => void }) {
   const { call } = useSession();
+  const t = useT();
   const [dd = "", mm = "", yy = ""] = current.dob.split("-");
   const [name, setName] = useState(current.name);
   const [d, setD] = useState(dd);
@@ -91,37 +95,37 @@ function DetailsForm({ current, asked, reload }: { current: Details["current"]; 
         reload();
       }
     } catch {
-      setAnswer({ ok: false, message: "No connection. Nothing was sent — try again." });
+      setAnswer({ ok: false, message: t("No connection. Nothing was sent — try again.") });
     }
     setBusy(false);
   }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.cream }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Head title="Ask to change" />
+      <Head title={t("Ask to change")} />
       <Screen>
-        <Text style={s.line}>Change only what is wrong, then send it. A person at KIDS checks every change first.</Text>
+        <Text style={s.line}>{t("Change only what is wrong, then send it. A person at KIDS checks every change first.")}</Text>
 
-        <Field label="Your name" value={name} onChangeText={setName} autoCapitalize="words" hint="The student's own name, not the school's name." />
+        <Field label={t("Your name")} value={name} onChangeText={setName} autoCapitalize="words" hint={t("The student's own name, not the school's name.")} />
         <DobFields day={d} month={m} year={y} onDay={setD} onMonth={setM} onYear={setY} />
 
-        <Text style={st.label}>Class this year</Text>
-        <Chips items={CLASSES} value={cls} onChange={setCls} format={(c) => `Class ${c}`} />
+        <Text style={st.label}>{t("Class this year")}</Text>
+        <Chips items={CLASSES} value={cls} onChange={setCls} format={(c) => t("Class {c}", { c })} />
         {senior ? (
           <>
-            <Text style={st.label}>Stream</Text>
+            <Text style={st.label}>{t("Stream")}</Text>
             <Chips items={STREAMS} value={stream} onChange={setStream} />
           </>
         ) : null}
 
-        <Text style={st.label}>School</Text>
+        <Text style={st.label}>{t("School")}</Text>
         {picking ? (
           <>
             <View style={x.search}>
               <Search size={20} color={color.inkMuted} />
-              <TextInput value={query} onChangeText={setQuery} placeholder="Search your school" placeholderTextColor={color.inkFaint} style={x.searchInput} accessibilityLabel="Search your school" />
+              <TextInput value={query} onChangeText={setQuery} placeholder={t("Search your school")} placeholderTextColor={color.inkFaint} style={x.searchInput} accessibilityLabel={t("Search your school")} />
             </View>
-            {schools === null ? <Text style={st.hint}>Loading the schools…</Text> : null}
+            {schools === null ? <Text style={st.hint}>{t("Loading the schools…")}</Text> : null}
             {shown.map((sc) => {
               const key = `${sc.centre_code}|${sc.school_code}`;
               const on = key === school;
@@ -147,45 +151,45 @@ function DetailsForm({ current, asked, reload }: { current: Details["current"]; 
             })}
           </>
         ) : (
-          <Pressable onPress={() => setPicking(true)} style={x.school} accessibilityRole="button" accessibilityLabel={`School: ${schoolName}. Tap to change.`}>
+          <Pressable onPress={() => setPicking(true)} style={x.school} accessibilityRole="button" accessibilityLabel={`${t("School")}: ${schoolName}`}>
             <Text style={[x.schoolName, { flex: 1 }]}>{schoolName}</Text>
-            <Text style={s.metaMaroon}>Change</Text>
+            <Text style={s.metaMaroon}>{t("Change")}</Text>
           </Pressable>
         )}
 
-        <Field label="Anything the office should know (optional)" value={note} onChangeText={setNote} multiline maxLength={300} style={[st.input, { minHeight: 80, textAlignVertical: "top", paddingTop: 14 }]} />
+        <Field label={t("Anything the office should know (optional)")} value={note} onChangeText={setNote} multiline maxLength={300} style={[st.input, { minHeight: 80, textAlignVertical: "top", paddingTop: 14 }]} />
 
         {answer ? (
           answer.ok ? (
             <Card style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
               <CircleCheck size={22} color={color.teal} />
-              <Text style={[s.line, { flex: 1 }]}>{answer.message}</Text>
+              <Text style={[s.line, { flex: 1 }]}>{serverText(answer.message, t)}</Text>
             </Card>
           ) : (
-            <Refusal message={answer.message} />
+            <Refusal message={serverText(answer.message, t)} />
           )
         ) : null}
 
-        <Btn label={busy ? "Sending" : "Send to the KIDS office"} busy={busy} onPress={send} />
+        <Btn label={t(busy ? "Sending" : "Send to the KIDS office")} busy={busy} onPress={send} />
 
         {asked.length > 0 ? (
           <Card>
-            <Text style={[s.label, { marginBottom: 8 }]}>Your requests</Text>
+            <Text style={[s.label, { marginBottom: 8 }]}>{t("Your requests")}</Text>
             {asked.map((c) => (
               <View key={c.id} style={x.asked}>
                 <View style={{ flex: 1 }}>
-                  <Text style={x.askedWhat}>{c.label}</Text>
+                  <Text style={x.askedWhat}>{t(c.label)}</Text>
                   {c.reason ? <Text style={st.hint}>“{c.reason}”</Text> : null}
                 </View>
                 <Text style={[x.chip, c.status === "approved" ? x.chipTeal : c.status === "rejected" ? x.chipGrey : x.chipLine]}>
-                  {c.status === "pending" ? "With the KIDS office" : c.status === "approved" ? "Approved" : "Not accepted"}
+                  {t(c.status === "pending" ? "With the KIDS office" : c.status === "approved" ? "Approved" : "Not accepted")}
                 </Text>
               </View>
             ))}
           </Card>
         ) : null}
 
-        <Text style={st.hint}>A mark looks wrong? Marks are not changed here — call or email the office.</Text>
+        <Text style={st.hint}>{t("A mark looks wrong? Marks are not changed here — call or email the office.")}</Text>
       </Screen>
     </KeyboardAvoidingView>
   );

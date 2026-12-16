@@ -1,15 +1,17 @@
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import * as Application from "expo-application";
 import * as Updates from "expo-updates";
-import { Bell, BookOpen, Flame, KeyRound, LogOut, Mail, PencilLine, ShieldCheck, Smartphone, Trash2 } from "lucide-react-native";
+import { Bell, BookOpen, Check, Flame, KeyRound, Languages, LogOut, Mail, PencilLine, ShieldCheck, Smartphone, Trash2 } from "lucide-react-native";
 import { Btn, Card, Loading, Offline, Row, Screen, s } from "@/components/kit";
 import { useScreen } from "@/hooks/useScreen";
 import { useSession } from "@/lib/session";
 import { color, font } from "@/theme";
+import { LANGS, LANG_NAME, setLang, useLang, useT } from "@/lib/lang";
 
 /**
  * Profile. Redesign board 07, 3A — identity, not settings.
@@ -41,6 +43,8 @@ export default function Profile() {
   const { data, failed, refreshing, refresh } = useScreen<ProfileModel>("/profile");
   const { signOut } = useSession();
   const insets = useSafeAreaInsets();
+  const t = useT();
+  const lang = useLang();
   if (!data) return failed ? <Screen onRefresh={refresh} refreshing={refreshing}><Offline show /></Screen> : <Loading />;
 
   return (
@@ -62,14 +66,14 @@ export default function Profile() {
         {/* "Your coaching" — board 13, 2D: the week, the batch, the start. */}
         {data.coaching ? (
           <Card tone="gold">
-            <Text style={s.label}>Your coaching</Text>
+            <Text style={s.label}>{t("Your coaching")}</Text>
             <Text style={[s.h, { marginTop: 4 }]}>{data.coaching.name}</Text>
             <View style={{ flexDirection: "row", marginTop: 10 }}>
               {(
                 [
-                  [String(data.coaching.week ?? "—"), `week of ${data.coaching.weeks}`],
-                  [String(data.coaching.batchSize), "in your batch"],
-                  [data.coaching.startsOn, data.coaching.started ? "started" : "starts"],
+                  [String(data.coaching.week ?? "—"), t("week of {n}", { n: data.coaching.weeks })],
+                  [String(data.coaching.batchSize), t("in your batch")],
+                  [data.coaching.startsOn, data.coaching.started ? t("started") : t("starts")],
                 ] as const
               ).map(([n, label]) => (
                 <View key={label} style={{ flex: 1 }}>
@@ -81,17 +85,17 @@ export default function Profile() {
             <View style={styles.coachBar}>
               <View style={[styles.coachFill, { width: `${data.coaching.progress}%` }]} />
             </View>
-            <Text style={s.line}>Your teacher and your classes are on Home.</Text>
+            <Text style={s.line}>{t("Your teacher and your classes are on Home.")}</Text>
           </Card>
         ) : null}
         <Card>
-          <Text style={[s.label, { marginBottom: 8 }]}>On file</Text>
+          <Text style={[s.label, { marginBottom: 8 }]}>{t("On file")}</Text>
           {(
             [
-              ["Class", data.onFile.cls],
-              ["School", data.onFile.school],
-              ["Centre", data.onFile.centre],
-              ["Medium", data.onFile.medium],
+              [t("Class"), data.onFile.cls],
+              [t("School"), data.onFile.school],
+              [t("Centre"), data.onFile.centre],
+              [t("Medium"), data.onFile.medium],
             ] as const
           ).map(([k, v]) => (
             <View key={k} style={styles.fact}>
@@ -101,38 +105,60 @@ export default function Profile() {
           ))}
         </Card>
 
-        <Row icon={<Bell size={20} color={color.maroon} />} title="Notices" count={data.unread} onPress={() => router.push("/notices")} />
+        {/* The app's language: chosen on the way in, changed here (16 Dec 2026). */}
+        <Card>
+          <View style={styles.langHead}>
+            <Languages size={18} color={color.maroon} />
+            <Text style={s.label}>{t("Language")}</Text>
+          </View>
+          <View style={styles.langs}>
+            {LANGS.map((l) => (
+              <Pressable
+                key={l}
+                onPress={() => setLang(l)}
+                style={[styles.lang, lang === l && styles.langOn]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: lang === l }}
+              >
+                {lang === l ? <Check size={16} color={color.maroon} /> : null}
+                <Text style={styles.langText}>{LANG_NAME[l]}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+
+        <Row icon={<Bell size={20} color={color.maroon} />} title={t("Notices")} count={data.unread} onPress={() => router.push("/notices")} />
         <Row
           icon={<BookOpen size={20} color={color.maroon} />}
-          title="My subjects"
-          line={data.subjects.chosen ? `${data.subjects.chosen} chosen · ${data.subjects.questions} questions` : "None chosen yet"}
+          title={t("My subjects")}
+          line={data.subjects.chosen ? t("{n} chosen · {q} questions", { n: data.subjects.chosen, q: data.subjects.questions }) : t("None chosen yet")}
           onPress={() => router.push("/subjects")}
         />
-        <Row icon={<KeyRound size={20} color={color.maroon} />} title="Change my password" onPress={() => router.push("/password")} />
+        <Row icon={<KeyRound size={20} color={color.maroon} />} title={t("Change my password")} onPress={() => router.push("/password")} />
         <Row
           icon={<PencilLine size={20} color={color.maroon} />}
-          title="My details are wrong"
+          title={t("My details are wrong")}
           onPress={() => router.push("/details")}
         />
-        <Row icon={<Trash2 size={20} color={color.maroon} />} title="Delete my account" onPress={() => router.push("/delete-account")} />
+        <Row icon={<Trash2 size={20} color={color.maroon} />} title={t("Delete my account")} onPress={() => router.push("/delete-account")} />
 
         {/* Only once there is a second phone to show. */}
         {data.phones.length > 1 ? (
           <Card>
-            <Text style={[s.label, { marginBottom: 8 }]}>My phones</Text>
+            <Text style={[s.label, { marginBottom: 8 }]}>{t("My phones")}</Text>
             {data.phones.map((p, i) => (
               <View key={i} style={styles.phone}>
                 <Smartphone size={18} color={color.inkMuted} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.rowTitle}>{p.label}</Text>
                   <Text style={s.rowLine}>
-                    Last {new Date(p.lastSeen).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                    {t("Last seen {date}", { date: new Date(p.lastSeen).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) })}
                   </Text>
                 </View>
-                {p.current ? <Text style={styles.thisPhone}>This phone</Text> : null}
+                {p.current ? <Text style={styles.thisPhone}>{t("This phone")}</Text> : null}
               </View>
             ))}
-            <Text style={s.line}>Not yours? Change your password now.</Text>
+            <Text style={s.line}>{t("Not yours? Change your password now.")}</Text>
           </Card>
         ) : null}
 
@@ -140,9 +166,9 @@ export default function Profile() {
           <View style={styles.keeps}>
             {(
               [
-                [Flame, "Streak kept"],
-                [ShieldCheck, "Record kept"],
-                [Smartphone, "Phone freed"],
+                [Flame, t("Streak kept")],
+                [ShieldCheck, t("Record kept")],
+                [Smartphone, t("Phone freed")],
               ] as const
             ).map(([Icon, label]) => (
               <View key={label} style={styles.keep}>
@@ -151,11 +177,11 @@ export default function Profile() {
               </View>
             ))}
           </View>
-          <Btn label="Sign out" kind="outline" icon={<LogOut size={18} color={color.maroon} />} onPress={signOut} />
-          <Text style={[s.line, { textAlign: "center" }]}>Signing out frees this phone for another student.</Text>
+          <Btn label={t("Sign out")} kind="outline" icon={<LogOut size={18} color={color.maroon} />} onPress={signOut} />
+          <Text style={[s.line, { textAlign: "center" }]}>{t("Signing out frees this phone for another student.")}</Text>
         </Card>
 
-        <Text style={[s.label, { marginTop: 4 }]}>Contact KIDS</Text>
+        <Text style={[s.label, { marginTop: 4 }]}>{t("Contact KIDS")}</Text>
         <Row icon={<Mail size={20} color={color.maroon} />} title={data.office.email} onPress={() => Linking.openURL(`mailto:${data.office.email}`)} />
         <Text style={[s.line, { textAlign: "center", fontSize: 11.5 }]}>
           {data.office.reg} · app {Constants.expoConfig?.version} ({Application.nativeBuildVersion})
@@ -182,4 +208,19 @@ const styles = StyleSheet.create({
   thisPhone: { fontFamily: font.bodySemibold, fontSize: 11, color: color.teal },
   keeps: { flexDirection: "row", justifyContent: "space-around" },
   keep: { alignItems: "center", gap: 4 },
+  langHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
+  langs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  lang: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: color.creamMuted,
+    backgroundColor: color.cream,
+  },
+  langOn: { borderColor: color.gold, backgroundColor: color.goldWash },
+  langText: { fontSize: 17, color: color.maroon, fontWeight: "600" },
 });

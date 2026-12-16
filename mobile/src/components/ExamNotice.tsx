@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "@/lib/api";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * The popup that greets the app when it opens (12 Dec 2026: the Phase 2 exam
@@ -14,6 +15,7 @@ type Notice = { id: string; label: string; title: string; date: string; body: st
 
 export default function ExamNotice() {
   const [notice, setNotice] = useState<Notice | null>(null);
+  const t = useT();
 
   useEffect(() => {
     api<{ notice: Notice | null }>("/notice")
@@ -28,16 +30,16 @@ export default function ExamNotice() {
     <Modal transparent animationType="fade" visible onRequestClose={close} statusBarTranslucent>
       <View style={st.back}>
         <View style={st.card} accessibilityRole="alert">
-          <Text style={st.label}>{notice.label.toUpperCase()}</Text>
+          <Text style={st.label}>{t(notice.label).toUpperCase()}</Text>
           <View style={st.inner}>
-            <Text style={st.title}>{notice.title}</Text>
-            <Text style={st.newDate}>NEW DATE</Text>
+            <Text style={st.title}>{t(notice.title)}</Text>
+            <Text style={st.newDate}>{t("NEW DATE")}</Text>
             <View style={st.dateBox}>
-              <Text style={st.date}>{notice.date}</Text>
+              <Text style={st.date}>{t(notice.date)}</Text>
             </View>
-            <Text style={st.body}>{notice.body}</Text>
+            <Text style={st.body}>{t(notice.body)}</Text>
             <Pressable onPress={close} style={st.btn} accessibilityRole="button">
-              <Text style={st.btnText}>OK, got it</Text>
+              <Text style={st.btnText}>{t("OK, got it")}</Text>
             </Pressable>
           </View>
         </View>

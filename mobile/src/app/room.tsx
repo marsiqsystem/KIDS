@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { Btn, Card, Head, Loading, Offline, Screen, s as kit } from "@/components/kit";
 import { useScreen } from "@/hooks/useScreen";
 import { useSession } from "@/lib/session";
 import { color, font } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * The room — design 8k, presence without a ladder (the website's /app/room).
@@ -17,6 +19,7 @@ export default function Room() {
   const { data, failed, reload } = useScreen<RoomModel>("/room");
   const { call } = useSession();
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   if (!data) return failed ? <Offline show /> : <Loading />;
   const room = data.room;
@@ -38,42 +41,42 @@ export default function Room() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <Head title="The room" />
+      <Head title={t("The room")} />
       {!room ? (
         <Screen>
-          <Text style={kit.line}>The room is for students on the coaching programme.</Text>
+          <Text style={kit.line}>{t("The room is for students on the coaching programme.")}</Text>
         </Screen>
       ) : (
         <Screen>
           <View style={{ alignItems: "center", marginTop: 6 }}>
             <Text style={s.big}>{shown}</Text>
-            <Text style={kit.line}>of {room.total} are here now</Text>
+            <Text style={kit.line}>{t("of {n} are here now", { n: room.total })}</Text>
           </View>
-          <View style={s.grid} accessibilityLabel={`${room.present} of ${room.total} here`}>
+          <View style={s.grid} accessibilityLabel={`${room.present} / ${room.total}`}>
             {Array.from({ length: room.total }, (_, i) => (
               <View key={i} style={[s.sq, i < shown && s.sqOn]} />
             ))}
           </View>
-          <Text style={[kit.line, { textAlign: "center" }]}>One square each. No order, no names — not even yours.</Text>
+          <Text style={[kit.line, { textAlign: "center" }]}>{t("One square each. No order, no names — not even yours.")}</Text>
 
           {room.doing.length > 0 ? (
             <Card>
-              <Text style={kit.label}>What the room is doing</Text>
+              <Text style={kit.label}>{t("What the room is doing")}</Text>
               {room.doing.map((d) => (
                 <View key={d.label} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}>
-                  <Text style={kit.h}>{d.label}</Text>
+                  <Text style={kit.h}>{t(d.label)}</Text>
                   <Text style={[kit.h, { fontVariant: ["tabular-nums"] }]}>{d.n}</Text>
                 </View>
               ))}
-              <Text style={kit.line}>Counted when you looked. Open the room again to see it change.</Text>
+              <Text style={kit.line}>{t("Counted when you looked. Open the room again to see it change.")}</Text>
             </Card>
           ) : null}
 
           <Card style={{ gap: 10 }}>
-            <Text style={kit.label}>Study hour</Text>
-            <Text style={kit.line}>A silent hour with the room. Your square lights up; nothing else.</Text>
-            {sitting ? <Text style={[kit.h, { color: color.teal }]}>You are sitting with them · {room.sittingFor} min left</Text> : null}
-            <Btn label={sitting ? "Stop" : "Start a study hour"} kind={sitting ? "outline" : "solid"} busy={busy} onPress={toggle} />
+            <Text style={kit.label}>{t("Study hour")}</Text>
+            <Text style={kit.line}>{t("A silent hour with the room. Your square lights up; nothing else.")}</Text>
+            {sitting ? <Text style={[kit.h, { color: color.teal }]}>{t("You are sitting with them · {n} min left", { n: room.sittingFor ?? 0 })}</Text> : null}
+            <Btn label={t(sitting ? "Stop" : "Start a study hour")} kind={sitting ? "outline" : "solid"} busy={busy} onPress={toggle} />
           </Card>
         </Screen>
       )}

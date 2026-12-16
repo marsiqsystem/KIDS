@@ -6,6 +6,7 @@ import LiveExam, { type PaperModel } from "@/components/exam/LiveExam";
 import { ist } from "@/lib/clock";
 import { useScreen } from "@/hooks/useScreen";
 import { color } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * The Exam tab — permanent, and most days it is calm. On an exam morning it is
@@ -28,6 +29,7 @@ type ExamModel =
 
 export default function Exam() {
   const { data, failed, refreshing, refresh, reload } = useScreen<ExamModel>("/exam");
+  const t = useT();
 
   if (!data) return failed ? <Screen onRefresh={refresh} refreshing={refreshing}><Offline show /></Screen> : <Loading />;
 
@@ -45,7 +47,7 @@ export default function Exam() {
           <OpensIn at={data.startsAt} serverNowIso={data.serverNow} />
           <CentreCard name={data.centre} />
           <FourRules />
-          {data.requiresCheckin ? <Btn label={`Check-in opens ${ist(data.opensAt, { hour: "numeric", minute: "2-digit" })}`} disabled onPress={() => {}} /> : null}
+          {data.requiresCheckin ? <Btn label={t("Check-in opens {time}", { time: ist(data.opensAt, { hour: "numeric", minute: "2-digit" }) })} disabled onPress={() => {}} /> : null}
           <PapersSat rows={data.received} />
         </View>
       </Screen>
@@ -54,12 +56,12 @@ export default function Exam() {
 
   return (
     <Screen pad={false} top={color.maroon} onRefresh={refresh} refreshing={refreshing}>
-      <Hero title="Exam" />
+      <Hero title={t("Exam")} />
       <View style={{ paddingHorizontal: 16, gap: 14 }}>
         <Offline show={failed} />
         {data.face === "none" ? (
           <Card tone="dashed">
-            <Empty title="No exam right now" line="Your next paper will show here." />
+            <Empty title={t("No exam right now")} line={t("Your next paper will show here.")} />
           </Card>
         ) : (
           <>
@@ -69,7 +71,7 @@ export default function Exam() {
         )}
         <PapersSat rows={data.received} />
         {data.face === "none" && data.received.length === 0 ? (
-          <Text style={{ textAlign: "center", color: color.inkMuted }}>Pull down to check again.</Text>
+          <Text style={{ textAlign: "center", color: color.inkMuted }}>{t("Pull down to check again.")}</Text>
         ) : null}
       </View>
     </Screen>

@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { useKeepAlive } from "@/lib/api";
 import { color, font, radius } from "@/theme";
+import { useLang, useT, type Lang } from "@/lib/lang";
+import { localRefusal } from "@/udaan/refusals";
 
 /**
  * The front door's pieces — board 03's field, date of birth, refusal and
@@ -13,27 +16,29 @@ import { color, font, radius } from "@/theme";
 
 /** The white bar over a door screen: back, and the title. */
 export function DoorBar({ title }: { title: string }) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   // Every door form (claim, register, ask) sends after a minute of typing.
   useKeepAlive();
   return (
     <View style={[st.bar, { paddingTop: insets.top + 6 }]}>
-      <Pressable onPress={() => router.back()} style={st.back} accessibilityLabel="Back" hitSlop={6}>
+      <Pressable onPress={() => router.back()} style={st.back} accessibilityLabel={t("Back")} hitSlop={6}>
         <ArrowLeft size={24} color={color.ink} />
       </Pressable>
       <Text style={st.barTitle} accessibilityRole="header">
-        {title}
+        {t(title)}
       </Text>
     </View>
   );
 }
 
-export function Field({ label, hint, bad, ...input }: { label: string; hint?: string; bad?: boolean } & TextInputProps) {
+export function Field({ label, hint, bad, placeholder, ...input }: { label: string; hint?: string; bad?: boolean } & TextInputProps) {
+  const t = useT();
   return (
     <View style={{ gap: 8 }}>
-      <Text style={st.label}>{label}</Text>
-      <TextInput placeholderTextColor={color.inkFaint} style={[st.input, bad && st.bad]} accessibilityLabel={label} {...input} />
-      {hint ? <Text style={st.hint}>{hint}</Text> : null}
+      <Text style={st.label}>{t(label)}</Text>
+      <TextInput placeholderTextColor={color.inkFaint} style={[st.input, bad && st.bad]} accessibilityLabel={t(label)} placeholder={placeholder ? t(placeholder) : placeholder} {...input} />
+      {hint ? <Text style={st.hint}>{t(hint)}</Text> : null}
     </View>
   );
 }
@@ -56,27 +61,40 @@ export function DobFields({
   onYear: (v: string) => void;
   bad?: boolean;
 }) {
+  const t = useT();
   const only = (n: number, set: (v: string) => void) => (v: string) => set(v.replace(/\D/g, "").slice(0, n));
   return (
     <View style={{ gap: 8 }}>
-      <Text style={st.label}>Date of birth</Text>
+      <Text style={st.label}>{t("Date of birth")}</Text>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <TextInput value={day} onChangeText={only(2, onDay)} placeholder="DD" keyboardType="number-pad" maxLength={2} style={[st.input, { flex: 1 }, bad && st.bad]} accessibilityLabel="Day" placeholderTextColor={color.inkFaint} />
-        <TextInput value={month} onChangeText={only(2, onMonth)} placeholder="MM" keyboardType="number-pad" maxLength={2} style={[st.input, { flex: 1 }, bad && st.bad]} accessibilityLabel="Month" placeholderTextColor={color.inkFaint} />
-        <TextInput value={year} onChangeText={only(4, onYear)} placeholder="YYYY" keyboardType="number-pad" maxLength={4} style={[st.input, { flex: 1.6 }, bad && st.bad]} accessibilityLabel="Year" placeholderTextColor={color.inkFaint} />
+        <TextInput value={day} onChangeText={only(2, onDay)} placeholder="DD" keyboardType="number-pad" maxLength={2} style={[st.input, { flex: 1 }, bad && st.bad]} accessibilityLabel={t("Day")} placeholderTextColor={color.inkFaint} />
+        <TextInput value={month} onChangeText={only(2, onMonth)} placeholder="MM" keyboardType="number-pad" maxLength={2} style={[st.input, { flex: 1 }, bad && st.bad]} accessibilityLabel={t("Month")} placeholderTextColor={color.inkFaint} />
+        <TextInput value={year} onChangeText={only(4, onYear)} placeholder="YYYY" keyboardType="number-pad" maxLength={4} style={[st.input, { flex: 1.6 }, bad && st.bad]} accessibilityLabel={t("Year")} placeholderTextColor={color.inkFaint} />
       </View>
     </View>
   );
 }
 
 /** A refusal, in the server's own words, with its way out. */
+/**
+ * A refusal in the chosen language: the server's door sentences by pattern
+ * (src/udaan/refusals.ts), then the app's own words from the catalogue, then
+ * the English as sent.
+ */
+export function doorText(message: string, lang: Lang, t: (en: string) => string): string {
+  const local = localRefusal(message, lang) ?? message;
+  return local !== message ? local : t(message);
+}
+
 export function Refusal({ message, next, onNext }: { message: string; next?: { label: string }; onNext?: () => void }) {
+  const t = useT();
+  const lang = useLang();
   return (
     <View style={st.alert} accessibilityLiveRegion="polite">
-      <Text style={st.alertText}>{message}</Text>
+      <Text style={st.alertText}>{doorText(message, lang, t)}</Text>
       {next && onNext ? (
         <Pressable onPress={onNext} hitSlop={6}>
-          <Text style={st.alertAction}>{next.label}</Text>
+          <Text style={st.alertAction}>{t(next.label)}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -84,11 +102,12 @@ export function Refusal({ message, next, onNext }: { message: string; next?: { l
 }
 
 export function Notice({ icon, title, children, tone = "gold" }: { icon: ReactNode; title: string; children?: ReactNode; tone?: "gold" | "teal" | "maroon" }) {
+  const t = useT();
   return (
     <View style={[st.notice, tone === "teal" && { backgroundColor: "#E3F3F0", borderColor: "#B7DED5" }, tone === "maroon" && { backgroundColor: color.maroonWash, borderColor: color.maroonTint }]}>
       {icon}
       <View style={{ flex: 1 }}>
-        <Text style={st.noticeTitle}>{title}</Text>
+        <Text style={st.noticeTitle}>{t(title)}</Text>
         {children ? <Text style={st.noticeText}>{children}</Text> : null}
       </View>
     </View>

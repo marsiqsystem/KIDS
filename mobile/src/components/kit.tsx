@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Text } from "@/components/Text";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
 import { ArrowLeft, Bell, Check, ChevronRight, Flame, RotateCcw, Sparkle, X } from "lucide-react-native";
 import { color, font, radius } from "@/theme";
+import { translate, useT, getLang } from "@/lib/lang";
 
 /**
  * The app's kit — the native twin of the website's src/components/app/kit.tsx
@@ -58,8 +60,12 @@ export function Loading() {
 
 /** The quiet line when a refresh failed but older data is still showing. */
 export function Offline({ show }: { show: boolean }) {
-  if (!show) return null;
-  return <Text style={[s.line, { textAlign: "center" }]}>No connection. Pull down to try again.</Text>;
+  return show ? <OfflineLine /> : null;
+}
+
+function OfflineLine() {
+  const t = useT();
+  return <Text style={[s.line, { textAlign: "center" }]}>{t("No connection. Pull down to try again.")}</Text>;
 }
 
 /** The maroon header: eyebrow, serif title, chips, and the notice bell. */
@@ -113,7 +119,7 @@ export function BellButton({ unread }: { unread: number }) {
     <Pressable
       onPress={() => router.push("/notices")}
       style={({ pressed }) => [s.bell, pressed && { transform: [{ scale: 0.94 }] }]}
-      accessibilityLabel={unread > 0 ? `Notices, ${unread} unread` : "Notices"}
+      accessibilityLabel={unread > 0 ? translate("Notices, {n} unread", getLang(), { n: unread }) : translate("Notices", getLang())}
       hitSlop={4}
     >
       <Bell size={24} strokeWidth={1.9} color={color.cream} />
@@ -265,9 +271,10 @@ export type PipKind = "new" | "again" | "right" | "wrong" | "here" | "todo";
 
 /** Today's five as pips: new, again, here, todo, and the verdicts. */
 export function Pips({ kinds, small, onDark }: { kinds: PipKind[]; small?: boolean; onDark?: boolean }) {
+  const t = useT();
   const size = small ? 18 : 22;
   return (
-    <View style={[s.pips, small && { justifyContent: "center" }]} accessibilityLabel="Today's questions">
+    <View style={[s.pips, small && { justifyContent: "center" }]} accessibilityLabel={t("Today's questions")}>
       {kinds.map((k, i) => {
         const fg =
           k === "new" ? color.royalBlue : k === "right" ? color.white : k === "here" ? color.cream : k === "todo" ? color.inkFaint : color.maroon;
@@ -354,14 +361,15 @@ export function Streak({
   note?: string;
   showWeek?: boolean;
 }) {
+  const t = useT();
   return (
     <Card>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <View style={s.flame}>
           <Flame size={19} strokeWidth={1.9} color={color.maroonDeep} />
         </View>
-        <Text style={s.streakN}>{days === 0 ? "Start a streak today" : `${days} day${days === 1 ? "" : "s"} in a row`}</Text>
-        <Text style={s.meta}>{note ?? (best > days ? `Best ${best}` : "")}</Text>
+        <Text style={s.streakN}>{days === 0 ? t("Start a streak today") : days === 1 ? t("1 day in a row") : t("{n} days in a row", { n: days })}</Text>
+        <Text style={s.meta}>{note ?? (best > days ? t("Best {n}", { n: best }) : "")}</Text>
       </View>
       {showWeek ? (
         <View style={{ flexDirection: "row", gap: 5, marginTop: 12 }}>

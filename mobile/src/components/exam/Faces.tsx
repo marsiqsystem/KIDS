@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BatteryLow, Check, Clock, DoorClosed, EyeOff, MapPin, PencilLine, ReceiptText, Smartphone, WifiOff } from "lucide-react-native";
 import { Btn, Card, s as kit } from "@/components/kit";
 import { ist, pad2, useServerCountdown } from "@/lib/clock";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * The faces of the Exam tab around the paper itself — the website's
@@ -19,18 +21,19 @@ import { color, font, radius } from "@/theme";
 
 /** The rules ruled on 14 September 2026, plus the one about leaving the paper. */
 export function FourRules() {
+  const t = useT();
   const rows: [ReactNode, string][] = [
-    [<Clock key="c" size={22} color={color.maroon} />, "Everyone’s paper ends at the same time. A late start gets less time."],
-    [<BatteryLow key="b" size={22} color={color.maroon} />, "If your phone dies, the invigilator moves your paper to another phone."],
-    [<WifiOff key="w" size={22} color={color.maroon} />, "No signal? Keep answering. Answers are kept on the phone and sent later."],
-    [<PencilLine key="p" size={22} color={color.maroon} />, "Change any answer until you hand in. Nothing is shown until results."],
+    [<Clock key="c" size={22} color={color.maroon} />, t("Everyone’s paper ends at the same time. A late start gets less time.")],
+    [<BatteryLow key="b" size={22} color={color.maroon} />, t("If your phone dies, the invigilator moves your paper to another phone.")],
+    [<WifiOff key="w" size={22} color={color.maroon} />, t("No signal? Keep answering. Answers are kept on the phone and sent later.")],
+    [<PencilLine key="p" size={22} color={color.maroon} />, t("Change any answer until you hand in. Nothing is shown until results.")],
     // Said BEFORE the paper, on purpose: a child told up front has been
     // treated fairly; one caught by a rule they never heard of has not.
-    [<EyeOff key="e" size={22} color={color.maroon} />, "Stay on the paper. Each time you leave it for another app, your invigilator sees it."],
+    [<EyeOff key="e" size={22} color={color.maroon} />, t("Stay on the paper. Each time you leave it for another app, your invigilator sees it.")],
   ];
   return (
     <Card>
-      <Text style={[kit.label, { marginBottom: 10 }]}>Five things to know</Text>
+      <Text style={[kit.label, { marginBottom: 10 }]}>{t("Five things to know")}</Text>
       <View style={{ gap: 12 }}>
         {rows.map(([icon, line]) => (
           <View key={line} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
@@ -44,6 +47,7 @@ export function FourRules() {
 }
 
 export function PaperHero({ eyebrow = "Students Evaluation Test 2026", name, startsAt, minutes }: { eyebrow?: string; name: string; startsAt?: string; minutes?: number }) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   return (
     <LinearGradient colors={[color.maroon, color.maroonDeep]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={[s.hero, { paddingTop: insets.top + 18 }]}>
@@ -54,9 +58,9 @@ export function PaperHero({ eyebrow = "Students Evaluation Test 2026", name, sta
       </Text>
       {startsAt ? (
         <View style={{ flexDirection: "row", gap: 22, marginTop: 14 }}>
-          <Fact label="Date" value={ist(startsAt, { day: "numeric", month: "short", year: "numeric" })} />
-          <Fact label="Time" value={ist(startsAt, { hour: "numeric", minute: "2-digit" })} />
-          {minutes ? <Fact label="Length" value={`${minutes} min`} /> : null}
+          <Fact label={t("Date")} value={ist(startsAt, { day: "numeric", month: "short", year: "numeric" })} />
+          <Fact label={t("Time")} value={ist(startsAt, { hour: "numeric", minute: "2-digit" })} />
+          {minutes ? <Fact label={t("Length")} value={t("{n} min", { n: minutes })} /> : null}
         </View>
       ) : null}
     </LinearGradient>
@@ -74,10 +78,11 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 /** Days, hours, minutes to a moment, on the server's clock. */
 export function OpensIn({ at, serverNowIso, label = "Opens in" }: { at: string; serverNowIso: string; label?: string }) {
+  const t = useT();
   const left = useServerCountdown(at, serverNowIso);
   return (
     <Card tone="gold" style={{ alignItems: "center" }}>
-      <Text style={kit.label}>{label}</Text>
+      <Text style={kit.label}>{t(label)}</Text>
       <View style={{ flexDirection: "row", gap: 14, marginTop: 8 }} accessibilityRole="timer">
         {left.days > 0 ? <Unit n={String(left.days)} u="d" /> : null}
         <Unit n={pad2(left.hours)} u="h" />
@@ -98,11 +103,12 @@ function Unit({ n, u }: { n: string; u: string }) {
 }
 
 export function CentreCard({ name, note }: { name: string; note?: string }) {
+  const t = useT();
   return (
     <Card style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
       <MapPin size={20} color={color.maroon} />
       <View style={{ flex: 1 }}>
-        <Text style={kit.label}>Your centre</Text>
+        <Text style={kit.label}>{t("Your centre")}</Text>
         <Text style={[kit.h, { marginTop: 3 }]}>{name}</Text>
         {note ? <Text style={kit.line}>{note}</Text> : null}
       </View>
@@ -111,24 +117,25 @@ export function CentreCard({ name, note }: { name: string; note?: string }) {
 }
 
 export function WaitingRoom({ name, startsAtIso, serverNowIso, centre }: { name: string; startsAtIso: string; serverNowIso: string; centre: string }) {
+  const t = useT();
   const left = useServerCountdown(startsAtIso, serverNowIso);
   const h = left.totalHours;
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <PaperHero eyebrow="Waiting room" name={name} />
+      <PaperHero eyebrow={t("Waiting room")} name={name} />
       <View style={{ padding: 20, alignItems: "center", gap: 12 }}>
-        <Text style={kit.label}>Starts in</Text>
+        <Text style={kit.label}>{t("Starts in")}</Text>
         <Text style={s.waitClock} accessibilityRole="timer">
           {h > 0 ? `${h}:` : ""}
           {pad2(left.minutes)}:{pad2(left.seconds)}
         </Text>
         <View style={s.tealChip}>
           <Check size={15} color={color.teal} />
-          <Text style={s.tealChipText}>Checked in · {centre}</Text>
+          <Text style={s.tealChipText}>{t("Checked in")} · {centre}</Text>
         </View>
         <Text style={[kit.line, { textAlign: "center", fontSize: 14 }]}>
-          Keep your phone on this screen.{"\n"}
-          <Text style={{ fontFamily: font.bodyBold, color: color.ink }}>The paper opens once only.</Text>
+          {t("Keep your phone on this screen.")}{"\n"}
+          <Text style={{ fontFamily: font.bodyBold, color: color.ink }}>{t("The paper opens once only.")}</Text>
         </Text>
       </View>
     </View>
@@ -152,36 +159,38 @@ export function StartFace({
   questionCount: number;
   closes: string;
 }) {
+  const t = useT();
   const refused = /another phone/i.test(error);
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <PaperHero eyebrow={resuming ? "Your paper is waiting" : "The paper is open"} name={name} />
+      <PaperHero eyebrow={t(resuming ? "Your paper is waiting" : "The paper is open")} name={name} />
       <View style={{ padding: 16, gap: 14 }}>
         {error ? (
           <Note icon={refused ? <Smartphone size={20} color={color.maroonDeep} /> : <WifiOff size={20} color={color.maroon} />} gold={refused}>
-            <Text style={kit.h}>{refused ? "Your paper is on another phone" : "That did not open"}</Text>
-            <Text style={kit.line}>{refused ? "Ask the invigilator to move it to this one." : error}</Text>
+            <Text style={kit.h}>{t(refused ? "Your paper is on another phone" : "That did not open")}</Text>
+            <Text style={kit.line}>{refused ? t("Ask the invigilator to move it to this one.") : error}</Text>
           </Note>
         ) : null}
         <Card style={{ alignItems: "center" }}>
           <Text style={s.big}>{questionCount}</Text>
           <Text style={kit.line}>questions · everyone ends at {closes}</Text>
         </Card>
-        <Text style={[kit.line, { textAlign: "center", fontFamily: font.bodyBold, color: color.ink }]}>The paper opens once only.</Text>
-        <Btn label={busy ? "Opening" : error ? "Try again" : resuming ? "Carry on" : "Start"} busy={busy} onPress={onStart} />
+        <Text style={[kit.line, { textAlign: "center", fontFamily: font.bodyBold, color: color.ink }]}>{t("The paper opens once only.")}</Text>
+        <Btn label={t(busy ? "Opening" : error ? "Try again" : resuming ? "Carry on" : "Start")} busy={busy} onPress={onStart} />
       </View>
     </View>
   );
 }
 
 export function HandingIn({ visible }: { visible: boolean }) {
+  const t = useT();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => {}}>
       <View style={s.handing}>
         <View style={s.handingCard} accessibilityRole="alert">
           <ActivityIndicator color={color.gold} size="large" />
-          <Text style={s.handingTitle}>Handing in…</Text>
-          <Text style={kit.line}>Do not close the app.</Text>
+          <Text style={s.handingTitle}>{t("Handing in…")}</Text>
+          <Text style={kit.line}>{t("Do not close the app.")}</Text>
         </View>
       </View>
     </Modal>
@@ -193,6 +202,7 @@ export function HandingIn({ visible }: { visible: boolean }) {
  * because a child will screenshot it and send it home. No score, ever.
  */
 export function Receipt({ paper, receipt, handedInIso, answered, total, centre }: { paper: string; receipt: string | null; handedInIso: string; answered: number; total: number; centre?: string }) {
+  const t = useT();
   return (
     <View style={s.receipt}>
       <LinearGradient colors={[color.maroon, color.maroonDeep]} style={s.receiptBand}>
@@ -200,29 +210,29 @@ export function Receipt({ paper, receipt, handedInIso, answered, total, centre }
         <View style={s.receiptTick}>
           <Check size={28} color={color.maroonDeep} />
         </View>
-        <Text style={s.receiptTitle}>Answers received</Text>
-        <Text style={{ fontFamily: font.body, fontSize: 13.5, color: color.goldLight }}>Locked and safe.</Text>
+        <Text style={s.receiptTitle}>{t("Answers received")}</Text>
+        <Text style={{ fontFamily: font.body, fontSize: 13.5, color: color.goldLight }}>{t("Locked and safe.")}</Text>
       </LinearGradient>
       <View style={{ padding: 18, gap: 10 }}>
         {receipt ? (
           <View style={{ alignItems: "center" }}>
-            <Text style={kit.label}>Receipt number</Text>
+            <Text style={kit.label}>{t("Receipt number")}</Text>
             <Text style={s.receiptCode} selectable>
               {receipt}
             </Text>
           </View>
         ) : null}
         <View style={{ height: 1, backgroundColor: color.creamMuted, marginVertical: 4 }} />
-        <Row k="Paper" v={paper} />
-        <Row k="Handed in" v={ist(handedInIso, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} />
+        <Row k={t("Paper")} v={paper} />
+        <Row k={t("Handed in")} v={ist(handedInIso, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} />
         {total > 0 ? (
           <>
-            <Row k="Answered" v={`${answered} of ${total}`} />
-            <Row k="Left blank" v={String(total - answered)} />
+            <Row k={t("Answered")} v={`${answered} / ${total}`} />
+            <Row k={t("Left blank")} v={String(total - answered)} />
           </>
         ) : null}
-        {centre ? <Row k="Centre" v={centre} /> : null}
-        <Text style={[kit.line, { textAlign: "center", marginTop: 6 }]}>Results are published by the KIDS office. Nothing is shown until then.</Text>
+        {centre ? <Row k={t("Centre")} v={centre} /> : null}
+        <Text style={[kit.line, { textAlign: "center", marginTop: 6 }]}>{t("Results are published by the KIDS office. Nothing is shown until then.")}</Text>
       </View>
     </View>
   );
@@ -239,10 +249,11 @@ function Row({ k, v }: { k: string; v: string }) {
 
 /** Every paper handed in through the app, each with its receipt. */
 export function PapersSat({ rows }: { rows: { name: string; receipt: string; submitted_at: string }[] }) {
+  const t = useT();
   if (!rows.length) return null;
   return (
     <View style={{ gap: 8 }}>
-      <Text style={kit.label}>Papers you have sat</Text>
+      <Text style={kit.label}>{t("Papers you have sat")}</Text>
       {rows.map((r) => (
         <View key={r.receipt} style={kit.row}>
           <View style={kit.rowIcon}>
@@ -264,10 +275,11 @@ export function PapersSat({ rows }: { rows: { name: string; receipt: string; sub
 }
 
 export function ClosedNote({ started }: { started: boolean }) {
+  const t = useT();
   return (
     <Note icon={<DoorClosed size={20} color={color.inkMuted} />}>
-      <Text style={kit.h}>This paper has closed</Text>
-      <Text style={kit.line}>{started ? "Your receipt is below." : "You did not start it. Nothing is on your record for it."}</Text>
+      <Text style={kit.h}>{t("This paper has closed")}</Text>
+      <Text style={kit.line}>{t(started ? "Your receipt is below." : "You did not start it. Nothing is on your record for it.")}</Text>
     </Note>
   );
 }
@@ -307,6 +319,7 @@ export function ChooseSubjects({
   deadlineIso: string;
   serverNowIso: string;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -328,13 +341,13 @@ export function ChooseSubjects({
   if (error && confirming) {
     return (
       <View style={{ flex: 1, backgroundColor: color.cream }}>
-        {band(`Your ${choose} subjects`)}
+        {band(t("Your {n} subjects", { n: choose }))}
         <View style={{ padding: 20, alignItems: "center", gap: 12 }}>
           <WifiOff size={34} color={color.maroon} />
-          <Text style={[kit.h, { textAlign: "center" }]}>That did not go through — check your signal</Text>
+          <Text style={[kit.h, { textAlign: "center" }]}>{t("That did not go through — check your signal")}</Text>
           <Text style={[kit.line, { textAlign: "center" }]}>{error}</Text>
           <View style={{ alignSelf: "stretch" }}>
-            <Btn label={busy ? "Trying" : "Try again"} busy={busy} onPress={send} />
+            <Btn label={t(busy ? "Trying" : "Try again")} busy={busy} onPress={send} />
           </View>
         </View>
       </View>
@@ -344,7 +357,7 @@ export function ChooseSubjects({
   if (confirming) {
     return (
       <View style={{ flex: 1, backgroundColor: color.cream }}>
-        {band(`Your ${choose} subjects`)}
+        {band(t("Your {n} subjects", { n: choose }))}
         <View style={{ padding: 20, gap: 10, flex: 1 }}>
           {ordered.map((n) => (
             <Text key={n} style={[kit.h, { fontSize: 18 }]}>
@@ -352,15 +365,15 @@ export function ChooseSubjects({
             </Text>
           ))}
           <Text style={[kit.line, { marginTop: 8, fontSize: 14 }]}>
-            These cannot be changed once you start. You will answer <Text style={{ fontFamily: font.bodyBold, color: color.ink }}>{total} questions</Text>.
+            {t("These cannot be changed once you start. You will answer")} <Text style={{ fontFamily: font.bodyBold, color: color.ink }}>{t("{n} questions", { n: total })}</Text>.
           </Text>
         </View>
         <View style={s.chooseFoot}>
           <View style={{ flex: 1 }}>
-            <Btn label="Change" kind="outline" disabled={busy} onPress={() => setConfirming(false)} />
+            <Btn label={t("Change")} kind="outline" disabled={busy} onPress={() => setConfirming(false)} />
           </View>
           <View style={{ flex: 1.6 }}>
-            <Btn label={busy ? "Opening" : "Start with these"} busy={busy} onPress={send} />
+            <Btn label={t(busy ? "Opening" : "Start with these")} busy={busy} onPress={send} />
           </View>
         </View>
       </View>
@@ -369,7 +382,7 @@ export function ChooseSubjects({
 
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-      {band(`Choose ${choose} subject${choose === 1 ? "" : "s"}`, `${named.length ? `Everyone answers ${named.join(" and ")}. ` : ""}Your time is running; everyone ends at ${closes}.`)}
+      {band(t(choose === 1 ? "Choose 1 subject" : "Choose {n} subjects", { n: choose }), `${named.length ? `${t("Everyone answers {names}.", { names: named.join(" & ") })} ` : ""}${t("Your time is running; everyone ends at {time}.", { time: closes })}`)}
       <View style={{ padding: 16, gap: 10, flex: 1 }}>
         {optional.map((o) => {
           const on = picked.includes(o.name);
@@ -396,7 +409,7 @@ export function ChooseSubjects({
       </View>
       <View style={s.chooseFoot}>
         <View style={{ flex: 1 }}>
-          <Btn label={full ? "Continue" : `Choose ${choose - picked.length} more`} disabled={!full} onPress={() => setConfirming(true)} />
+          <Btn label={full ? t("Continue") : t("Choose {n} more", { n: choose - picked.length })} disabled={!full} onPress={() => setConfirming(true)} />
         </View>
       </View>
     </View>
@@ -404,6 +417,7 @@ export function ChooseSubjects({
 }
 
 function ChooseBand({ line, title, sub, deadlineIso, serverNowIso }: { line: string; title: string; sub?: string; deadlineIso: string; serverNowIso: string }) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const left = useServerCountdown(deadlineIso, serverNowIso);
   const secs = Math.floor(left.total / 1000);
@@ -411,7 +425,7 @@ function ChooseBand({ line, title, sub, deadlineIso, serverNowIso }: { line: str
     <LinearGradient colors={[color.maroon, color.maroonDeep]} style={[s.band, { paddingTop: insets.top + 12 }]}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
         <Text style={[s.eyebrow, { flex: 1 }]}>{line}</Text>
-        <Text style={s.bandClock} accessibilityRole="timer" accessibilityLabel="Time left">
+        <Text style={s.bandClock} accessibilityRole="timer" accessibilityLabel={t("Time left")}>
           {Math.floor(secs / 60)}:{pad2(secs % 60)}
         </Text>
       </View>

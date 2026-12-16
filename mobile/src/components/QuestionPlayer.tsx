@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, CloudCheck, Lightbulb, RotateCcw, WifiOff, X } from "lucide-react-native";
 import { Btn, s as kit } from "@/components/kit";
 import { useSession } from "@/lib/session";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * The question player — the website's QuestionPlayer (board 02, 2B–2D),
@@ -61,6 +63,7 @@ export default function QuestionPlayer({
   onLeave: () => void;
 }) {
   const { call } = useSession();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const first = Math.min(startAt, Math.max(cards.length - 1, 0));
   const [at, setAt] = useState(first);
@@ -88,7 +91,7 @@ export default function QuestionPlayer({
       });
       if (!res.ok || !res.verdict) {
         setChosen(null);
-        setFailed(res.message ?? "That answer was not taken.");
+        setFailed(t(res.message ?? "That answer was not taken."));
         return;
       }
       setVerdict(res.verdict);
@@ -98,7 +101,7 @@ export default function QuestionPlayer({
       // The answer did not reach KIDS. Say so and let them tap again rather
       // than pretending it landed — this is a phone on a school's 3G.
       setChosen(null);
-      setFailed("Not sent. Check signal, tap again.");
+      setFailed(t("Not sent. Check signal, tap again."));
     } finally {
       setPending(false);
     }
@@ -119,8 +122,8 @@ export default function QuestionPlayer({
   if (!card) {
     return (
       <View style={[styles.frame, { paddingTop: insets.top + 24, padding: 16, gap: 14 }]}>
-        <Text style={kit.line}>No questions left here.</Text>
-        <Btn label="Back" kind="outline" onPress={onLeave} />
+        <Text style={kit.line}>{t("No questions left here.")}</Text>
+        <Btn label={t("Back")} kind="outline" onPress={onLeave} />
       </View>
     );
   }
@@ -131,7 +134,7 @@ export default function QuestionPlayer({
     <View style={styles.frame}>
       <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
         <View style={styles.top}>
-          <Pressable onPress={onLeave} style={styles.leave} accessibilityLabel="Leave — your answers are kept" hitSlop={6}>
+          <Pressable onPress={onLeave} style={styles.leave} accessibilityLabel={t("Leave — your answers are kept")} hitSlop={6}>
             <X size={24} color={color.ink} />
           </Pressable>
           <View style={styles.dots}>
@@ -159,9 +162,9 @@ export default function QuestionPlayer({
         <View style={styles.chips}>
           {daily ? (
             card.seen ? (
-              <Text style={[styles.chip, { backgroundColor: color.goldWash, color: color.maroonDeep }]}>Again</Text>
+              <Text style={[styles.chip, { backgroundColor: color.goldWash, color: color.maroonDeep }]}>{t("Again")}</Text>
             ) : (
-              <Text style={[styles.chip, { backgroundColor: color.newWash, color: color.royalBlue }]}>New</Text>
+              <Text style={[styles.chip, { backgroundColor: color.newWash, color: color.royalBlue }]}>{t("New")}</Text>
             )
           ) : null}
           <Text style={[styles.chip, { backgroundColor: card.hue, color: color.white }]}>{card.section}</Text>
@@ -183,7 +186,7 @@ export default function QuestionPlayer({
         {card.context ? <Text style={styles.context}>{card.context}</Text> : null}
         <Text style={[styles.stem, BENGALI.test(card.stem) && { fontFamily: undefined }]}>{card.stem}</Text>
 
-        <View style={{ gap: 10 }} accessibilityLabel="Options">
+        <View style={{ gap: 10 }} accessibilityLabel={t("Options")}>
           {card.options.map((option, i) => {
             const isAnswer = verdict?.answerIndex === i;
             const isMine = chosen === i;
@@ -211,9 +214,9 @@ export default function QuestionPlayer({
                   ]}
                 >
                   {state === "right" ? (
-                    <Check size={20} color={color.white} accessibilityLabel="Correct" />
+                    <Check size={20} color={color.white} accessibilityLabel={t("Correct")} />
                   ) : state === "wrong" ? (
-                    <X size={18} color={color.maroon} accessibilityLabel="Your answer" />
+                    <X size={18} color={color.maroon} accessibilityLabel={t("Your answer")} />
                   ) : (
                     <Text style={[styles.letter, state === "picked" && { color: color.cream }]}>{LETTERS[i]}</Text>
                   )}
@@ -232,21 +235,21 @@ export default function QuestionPlayer({
               <Text style={styles.toastText}>{failed}</Text>
             </View>
           ) : pending ? (
-            <Text style={styles.status}>Sending…</Text>
+            <Text style={styles.status}>{t("Sending…")}</Text>
           ) : verdict ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "center" }}>
               <CloudCheck size={15} color={color.teal} />
-              <Text style={styles.status}>Saved</Text>
+              <Text style={styles.status}>{t("Saved")}</Text>
             </View>
           ) : null}
 
           {verdict ? (
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Btn label="Why?" kind="outline" onPress={() => setWhy(true)} />
+                <Btn label={t("Why?")} kind="outline" onPress={() => setWhy(true)} />
               </View>
               <View style={{ flex: 1.4 }}>
-                <Btn label={last ? "Finish" : "Next"} onPress={next} />
+                <Btn label={t(last ? "Finish" : "Next")} onPress={next} />
               </View>
             </View>
           ) : null}
@@ -254,24 +257,24 @@ export default function QuestionPlayer({
       </ScrollView>
 
       <Modal visible={why && !!verdict} transparent animationType="slide" onRequestClose={() => setWhy(false)}>
-        <Pressable style={styles.scrim} onPress={() => setWhy(false)} accessibilityLabel="Close" />
+        <Pressable style={styles.scrim} onPress={() => setWhy(false)} accessibilityLabel={t("Close")} />
         {verdict ? (
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.grip} />
             <ScrollView contentContainerStyle={{ gap: 10 }}>
               <Text style={{ position: "absolute", opacity: 0 }}>
-                {`The answer is ${LETTERS[verdict.answerIndex]}: ${card.options[verdict.answerIndex]}`}
+                {`${t("The answer is {letter}", { letter: LETTERS[verdict.answerIndex] })}: ${card.options[verdict.answerIndex]}`}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Lightbulb size={20} color={color.gold} />
-                <Text style={styles.whyHead}>Why {LETTERS[verdict.answerIndex]}</Text>
+                <Text style={styles.whyHead}>{t("Why {letter}", { letter: LETTERS[verdict.answerIndex] })}</Text>
               </View>
               {verdict.whyCorrect ? <Text style={styles.whyBody}>{verdict.whyCorrect}</Text> : null}
 
               {Object.keys(verdict.whyWrong).length > 0 ? (
                 <>
                   <View style={styles.rule} />
-                  <Text style={kit.label}>Why not the others</Text>
+                  <Text style={kit.label}>{t("Why not the others")}</Text>
                   {Object.entries(verdict.whyWrong).map(([index, text]) => (
                     <Text key={index} style={styles.whyBody}>
                       <Text style={{ fontFamily: font.bodyBold }}>{LETTERS[Number(index)]} · </Text>
@@ -281,18 +284,18 @@ export default function QuestionPlayer({
                 </>
               ) : null}
 
-              {repeatedMistake ? <Text style={styles.again}>You chose {LETTERS[chosen!]} last time too.</Text> : null}
+              {repeatedMistake ? <Text style={styles.again}>{t("You chose {letter} last time too.", { letter: LETTERS[chosen!] })}</Text> : null}
 
               <View style={styles.back}>
                 <RotateCcw size={18} color={color.inkMuted} />
                 <Text style={kit.line}>
-                  Back in{" "}
+                  {t("Back in")}{" "}
                   <Text style={{ fontFamily: font.bodyBold, color: color.ink }}>
-                    {verdict.days} day{verdict.days === 1 ? "" : "s"}
+                    {t(verdict.days === 1 ? "1 day" : "{n} days", { n: verdict.days })}
                   </Text>
                 </Text>
               </View>
-              <Btn label={last ? "Finish" : "Next"} onPress={next} />
+              <Btn label={t(last ? "Finish" : "Next")} onPress={next} />
             </ScrollView>
           </View>
         ) : null}

@@ -7,6 +7,8 @@ import { Btn, Card, Empty, Head, Loading, Offline, Screen, s } from "@/component
 import { useScreen } from "@/hooks/useScreen";
 import { useSession } from "@/lib/session";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
+import { serverText } from "@/lib/server-text";
 
 /**
  * Notices from KIDS. Redesign board 07, 3C.
@@ -43,6 +45,7 @@ export default function Notices() {
   const { data, failed, refreshing, refresh, reload } = useScreen<{ notices: Notice[] }>("/notices");
   const { call } = useSession();
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   async function markRead(keys: string[]) {
     setBusy(true);
@@ -61,11 +64,11 @@ export default function Notices() {
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
       <Head
-        title="Notices"
+        title={t("Notices")}
         aside={
           unread.length ? (
             <Pressable onPress={() => !busy && markRead(unread.map((n) => n.key))} hitSlop={8} style={{ paddingHorizontal: 10 }}>
-              <Text style={s.metaMaroon}>Mark all read</Text>
+              <Text style={s.metaMaroon}>{t("Mark all read")}</Text>
             </Pressable>
           ) : null
         }
@@ -77,11 +80,13 @@ export default function Notices() {
           <Offline show={failed} />
           {data.notices.length === 0 ? (
             <Card tone="dashed">
-              <Empty icon={<BellOff size={30} color={color.teal} />} title="Nothing from KIDS" line="Results and papers show here." />
+              <Empty icon={<BellOff size={30} color={color.teal} />} title={t("Nothing from KIDS")} line={t("Results and papers show here.")} />
             </Card>
           ) : (
             data.notices.map((n) => {
               const k = KIND[n.kind];
+              // A post is the office's own words, shown as written; the rest are the server's.
+              const own = n.kind === "post";
               return (
                 <View key={n.key} style={[styles.nt, n.read ? styles.ntRead : styles.ntUnread]}>
                   <View style={[styles.icon, { backgroundColor: k.wash }]}>
@@ -89,10 +94,10 @@ export default function Notices() {
                   </View>
                   <View style={{ flex: 1, gap: 4 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                      {!n.read ? <View style={styles.dot} accessibilityLabel="Unread" /> : null}
-                      <Text style={[s.h, { flex: 1 }]}>{n.title}</Text>
+                      {!n.read ? <View style={styles.dot} accessibilityLabel={t("Unread")} /> : null}
+                      <Text style={[s.h, { flex: 1 }]}>{own ? n.title : serverText(n.title, t)}</Text>
                     </View>
-                    <Text style={styles.body}>{n.body}</Text>
+                    <Text style={styles.body}>{own ? n.body : serverText(n.body, t)}</Text>
                     {n.files.map((f) =>
                       f.photo ? (
                         <Pressable key={f.id} onPress={() => WebBrowser.openBrowserAsync(f.url)}>
@@ -109,12 +114,12 @@ export default function Notices() {
                       ),
                     )}
                     <Text style={styles.from}>
-                      {k.from} · {n.when}
+                      {t(k.from)} · {serverText(n.when, t)}
                     </Text>
                     {n.action || !n.read ? (
                       <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
-                        {n.action ? <Btn small label={n.action.label} onPress={() => router.push(SCREEN[n.action!.to])} /> : null}
-                        {!n.read ? <Btn small kind="quiet" label="Mark read" onPress={() => markRead([n.key])} disabled={busy} /> : null}
+                        {n.action ? <Btn small label={t(n.action.label)} onPress={() => router.push(SCREEN[n.action!.to])} /> : null}
+                        {!n.read ? <Btn small kind="quiet" label={t("Mark read")} onPress={() => markRead([n.key])} disabled={busy} /> : null}
                       </View>
                     ) : null}
                   </View>

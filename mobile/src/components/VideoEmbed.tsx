@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 const ORIGIN = "https://www.kidskolkata.org";
 
@@ -29,6 +30,7 @@ export default function VideoEmbed({
   start: number | null;
 }) {
   const [playing, setPlaying] = useState(false);
+  const t = useT();
 
   const params = new URLSearchParams({
     autoplay: "1", // safe: only ever reached by a deliberate tap
@@ -63,16 +65,16 @@ export default function VideoEmbed({
             setSupportMultipleWindows={false}
           />
         ) : (
-          <Pressable onPress={() => setPlaying(true)} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel="Play the chapter video">
+          <Pressable onPress={() => setPlaying(true)} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={t("Play the chapter video")}>
             <Image source={{ uri: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` }} style={StyleSheet.absoluteFill} resizeMode="cover" />
             <View style={styles.play}>
               <Text style={{ color: color.maroonDeep, fontSize: 22, marginLeft: 3 }}>▶</Text>
             </View>
-            <Text style={styles.label}>{duration ?? "Play"}</Text>
+            <Text style={styles.label}>{duration ?? t("Play")}</Text>
           </Pressable>
         )}
       </View>
-      <Text style={styles.credit}>Hosted on YouTube{spoken ? ` · ${spoken}` : ""}</Text>
+      <Text style={styles.credit}>{t("Hosted on YouTube")}{spoken ? ` · ${spoken}` : ""}</Text>
     </View>
   );
 }

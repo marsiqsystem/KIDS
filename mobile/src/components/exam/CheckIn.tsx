@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "@/components/Text";
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, Check, DoorClosed, MapPin, TimerOff, WifiOff } from "lucide-react-native";
 import { Btn, s as kit } from "@/components/kit";
 import { useSession } from "@/lib/session";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * Check in: point the phone at the invigilator's screen — the website's
@@ -30,6 +32,7 @@ type Outcome =
 export default function CheckIn({ centreName, onCheckedIn }: { centreName: string; onCheckedIn: () => void }) {
   const insets = useSafeAreaInsets();
   const { exam } = useSession();
+  const t = useT();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanning, setScanning] = useState(false);
   const [denied, setDenied] = useState(false);
@@ -85,17 +88,17 @@ export default function CheckIn({ centreName, onCheckedIn }: { centreName: strin
 
   return (
     <View style={[s.frame, { paddingTop: insets.top + 8 }]}>
-      <Text style={s.title}>Scan the desk code</Text>
+      <Text style={s.title}>{t("Scan the desk code")}</Text>
 
       {!denied ? (
         <View style={{ alignItems: "center", gap: 12 }}>
-          <Pressable onPress={scanning ? () => setScanning(false) : openCamera} style={s.view} accessibilityRole="button" accessibilityLabel={scanning ? "Stop the camera" : "Open the camera"}>
+          <Pressable onPress={scanning ? () => setScanning(false) : openCamera} style={s.view} accessibilityRole="button" accessibilityLabel={t(scanning ? "Stop the camera" : "Open the camera")}>
             {scanning ? (
               <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={sending || outcome ? undefined : onScan} />
             ) : (
               <View style={{ alignItems: "center", gap: 8 }}>
                 <Camera size={30} color={color.goldLight} />
-                <Text style={s.tap}>Tap to scan</Text>
+                <Text style={s.tap}>{t("Tap to scan")}</Text>
               </View>
             )}
             <View style={[s.corner, { top: 10, left: 10, borderTopWidth: 3, borderLeftWidth: 3 }]} />
@@ -103,13 +106,13 @@ export default function CheckIn({ centreName, onCheckedIn }: { centreName: strin
             <View style={[s.corner, { bottom: 10, left: 10, borderBottomWidth: 3, borderLeftWidth: 3 }]} />
             <View style={[s.corner, { bottom: 10, right: 10, borderBottomWidth: 3, borderRightWidth: 3 }]} />
           </Pressable>
-          <Text style={s.hint}>Point your camera at the QR code on the invigilator’s desk.</Text>
+          <Text style={s.hint}>{t("Point your camera at the QR code on the invigilator’s desk.")}</Text>
         </View>
       ) : null}
 
       <View style={{ gap: 12, marginTop: 20 }}>
-        <Text style={s.or}>{denied ? "Type the code" : "Or type it"}</Text>
-        <Pressable onPress={() => boxes.current?.focus()} style={{ flexDirection: "row", gap: 8, justifyContent: "center" }} accessibilityLabel="The six digits under the code">
+        <Text style={s.or}>{t(denied ? "Type the code" : "Or type it")}</Text>
+        <Pressable onPress={() => boxes.current?.focus()} style={{ flexDirection: "row", gap: 8, justifyContent: "center" }} accessibilityLabel={t("The six digits under the code")}>
           {Array.from({ length: 6 }, (_, i) => (
             <View key={i} style={[s.box, i === digits.length && s.boxLive]}>
               <Text style={s.boxN}>{digits[i] ?? ""}</Text>
@@ -131,15 +134,15 @@ export default function CheckIn({ centreName, onCheckedIn }: { centreName: strin
           autoComplete="one-time-code"
           maxLength={6}
           style={s.hidden}
-          accessibilityLabel="The six digits under the code"
+          accessibilityLabel={t("The six digits under the code")}
         />
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
           {sending ? <ActivityIndicator color={color.goldLight} size="small" /> : null}
-          <Text style={s.hint}>{sending ? "Checking…" : "The number under the QR changes every 30 seconds."}</Text>
+          <Text style={s.hint}>{t(sending ? "Checking…" : "The number under the QR changes every 30 seconds.")}</Text>
         </View>
         {denied ? (
           <Text style={[s.hint, { color: color.cream }]}>
-            Checking in at <Text style={{ fontFamily: font.bodyBold }}>{centreName}</Text>
+            {t("Checking in at")} <Text style={{ fontFamily: font.bodyBold }}>{centreName}</Text>
           </Text>
         ) : null}
       </View>
@@ -152,9 +155,9 @@ export default function CheckIn({ centreName, onCheckedIn }: { centreName: strin
               <View style={s.tick}>
                 <Check size={30} color={color.white} />
               </View>
-              <Text style={s.sheetTitle}>Checked in</Text>
-              <Text style={[kit.line, { textAlign: "center" }]}>{outcome.elsewhere ? "You are at a different centre. That is allowed — the office is told." : centreName}</Text>
-              <Text style={[kit.line, { textAlign: "center" }]}>Wait for the invigilator to start the paper.</Text>
+              <Text style={s.sheetTitle}>{t("Checked in")}</Text>
+              <Text style={[kit.line, { textAlign: "center" }]}>{outcome.elsewhere ? t("You are at a different centre. That is allowed — the office is told.") : centreName}</Text>
+              <Text style={[kit.line, { textAlign: "center" }]}>{t("Wait for the invigilator to start the paper.")}</Text>
             </View>
           ) : outcome ? (
             <View style={{ gap: 14 }}>
@@ -172,26 +175,26 @@ export default function CheckIn({ centreName, onCheckedIn }: { centreName: strin
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={kit.h}>
-                    {outcome.kind === "expired"
+                    {t(outcome.kind === "expired"
                       ? "That code did not work"
                       : outcome.kind === "closed"
                         ? "This paper has closed"
                         : outcome.kind === "early"
                           ? "Check-in has not opened"
-                          : "No connection"}
+                          : "No connection")}
                   </Text>
                   <Text style={kit.line}>
-                    {outcome.kind === "expired"
+                    {t(outcome.kind === "expired"
                       ? "The desk shows a new one every 30 seconds. Scan again."
                       : outcome.kind === "closed"
                         ? "Speak to your invigilator."
                         : outcome.kind === "early"
                           ? "The code works once your invigilator starts the desk."
-                          : "Check-in needs signal for a moment. Try again."}
+                          : "Check-in needs signal for a moment. Try again.")}
                   </Text>
                 </View>
               </View>
-              <Btn label="Try again" onPress={() => setOutcome(null)} />
+              <Btn label={t("Try again")} onPress={() => setOutcome(null)} />
             </View>
           ) : null}
         </View>

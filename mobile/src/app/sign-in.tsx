@@ -19,6 +19,8 @@ import { useKeepAlive } from "@/lib/api";
 import { useDoorWatch } from "@/lib/door";
 import { useSession, type SignInResult } from "@/lib/session";
 import { color, font, radius } from "@/theme";
+import { useLang, useT } from "@/lib/lang";
+import { doorText } from "@/components/doorKit";
 
 /**
  * Sign in. Redesign board 03, 1B and 1C — the website's SignInForm, natively.
@@ -31,6 +33,8 @@ import { color, font, radius } from "@/theme";
  * approval arrives: useDoorWatch signs the phone in before anybody types.
  */
 export default function SignIn() {
+  const t = useT();
+  const lang = useLang();
   const { signIn, endedBecause } = useSession();
   useKeepAlive();
   // Find my User ID and Register send a found student here with their number.
@@ -71,22 +75,22 @@ export default function SignIn() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
-        <DoorHero title="Welcome back" line="A mission of excellence in education" />
+        <DoorHero title={t("Welcome back")} line={t("A mission of excellence in education")} />
 
         {endedBecause === "moved" ? (
           <View style={styles.notice}>
             <Smartphone size={20} color={color.maroon} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.noticeTitle}>Your account is on another phone</Text>
-              <Text style={styles.noticeText}>Signing in here moves it back. Not you? Change your password after.</Text>
+              <Text style={styles.noticeTitle}>{t("Your account is on another phone")}</Text>
+              <Text style={styles.noticeText}>{t("Signing in here moves it back. Not you? Change your password after.")}</Text>
             </View>
           </View>
         ) : endedBecause === "deleted" ? (
           <View style={styles.notice}>
             <Trash2 size={20} color={color.maroon} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.noticeTitle}>Your app account is deleted</Text>
-              <Text style={styles.noticeText}>Your exam record stays with KIDS. To use the app again, claim your account afresh.</Text>
+              <Text style={styles.noticeTitle}>{t("Your app account is deleted")}</Text>
+              <Text style={styles.noticeText}>{t("Your exam record stays with KIDS. To use the app again, claim your account afresh.")}</Text>
             </View>
           </View>
         ) : null}
@@ -96,23 +100,23 @@ export default function SignIn() {
           <View style={[styles.notice, { backgroundColor: "#E3F3F0", borderColor: "#B7DED5" }]}>
             <KeyRound size={20} color={color.teal} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.noticeTitle}>Approved by KIDS</Text>
-              <Text style={styles.noticeText}>Opening your account…</Text>
+              <Text style={styles.noticeTitle}>{t("Approved by KIDS")}</Text>
+              <Text style={styles.noticeText}>{t("Opening your account…")}</Text>
             </View>
           </View>
         ) : door?.state === "waiting" || door?.state === "refused" ? (
           <Pressable onPress={() => router.push({ pathname: "/ask", params: { id: door.uid } })} style={styles.notice} accessibilityRole="button">
             <Hourglass size={20} color={color.maroon} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.noticeTitle}>{door.state === "waiting" ? "Your request is with the KIDS office" : "The office did not approve your request"}</Text>
-              <Text style={styles.noticeText}>{door.state === "waiting" ? "When they approve it, this app opens your account by itself." : "See what they wrote."}</Text>
+              <Text style={styles.noticeTitle}>{t(door.state === "waiting" ? "Your request is with the KIDS office" : "The office did not approve your request")}</Text>
+              <Text style={styles.noticeText}>{t(door.state === "waiting" ? "When they approve it, this app opens your account by itself." : "See what they wrote.")}</Text>
             </View>
           </Pressable>
         ) : null}
 
         <View style={styles.body}>
           <View style={styles.field}>
-            <Text style={styles.label}>User ID</Text>
+            <Text style={styles.label}>{t("User ID")}</Text>
             <TextInput
               value={grouped}
               onChangeText={setUid}
@@ -121,9 +125,9 @@ export default function SignIn() {
               placeholderTextColor={color.inkFaint}
               maxLength={11}
               style={[styles.input, styles.uid, refusal?.field === "uid" && styles.invalid]}
-              accessibilityLabel="User ID"
+              accessibilityLabel={t("User ID")}
             />
-            <Text style={styles.hint}>The 9-digit number on your KIDS card.</Text>
+            <Text style={styles.hint}>{t("The 9-digit number on your KIDS card.")}</Text>
             <CardScan
               screen="signin"
               onUid={(u) => {
@@ -134,7 +138,7 @@ export default function SignIn() {
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>{t("Password")}</Text>
             <View>
               <TextInput
                 value={password}
@@ -144,12 +148,12 @@ export default function SignIn() {
                 autoCorrect={false}
                 onSubmitEditing={submit}
                 style={[styles.input, { paddingRight: 52 }, refusal?.field === "password" && styles.invalid]}
-                accessibilityLabel="Password"
+                accessibilityLabel={t("Password")}
               />
               <Pressable
                 onPress={() => setShow((s) => !s)}
                 style={styles.eye}
-                accessibilityLabel={show ? "Hide password" : "Show password"}
+                accessibilityLabel={t(show ? "Hide password" : "Show password")}
                 hitSlop={8}
               >
                 {show ? <EyeOff size={22} color={color.inkMuted} /> : <Eye size={22} color={color.inkMuted} />}
@@ -159,7 +163,7 @@ export default function SignIn() {
 
           {refusal ? (
             <View style={styles.alert} accessibilityLiveRegion="polite">
-              <Text style={styles.alertText}>{refusal.message}</Text>
+              <Text style={styles.alertText}>{doorText(refusal.message, lang, t)}</Text>
               {refusal.next ? (
                 <Pressable onPress={goNext} hitSlop={6}>
                   <Text style={styles.alertAction}>{refusal.next.label}</Text>
@@ -182,7 +186,7 @@ export default function SignIn() {
           >
             {busy ? <ActivityIndicator color={color.cream} /> : null}
             <Text style={[styles.btnText, (digits.length !== 9 || !password) && !busy && { color: color.inkFaint }]}>
-              {busy ? "Signing in…" : "Sign in"}
+              {t(busy ? "Signing in…" : "Sign in")}
             </Text>
           </Pressable>
 
@@ -190,32 +194,32 @@ export default function SignIn() {
             onPress={() => router.push({ pathname: "/ask", params: withId })}
             style={[styles.forgot, refusal && styles.forgotWeight]}
           >
-            <Text style={styles.forgotText}>Forgot password</Text>
+            <Text style={styles.forgotText}>{t("Forgot password")}</Text>
           </Pressable>
 
           <View style={styles.first}>
             <View style={styles.rule}>
               <View style={styles.ruleLine} />
-              <Text style={styles.ruleText}>FIRST TIME</Text>
+              <Text style={styles.ruleText}>{t("FIRST TIME")}</Text>
               <View style={styles.ruleLine} />
             </View>
             <Row
               main
               icon={<IdCard size={22} color={color.maroon} />}
-              title="Claim your account"
-              line="You already have a KIDS number."
+              title={t("Claim your account")}
+              line={t("You already have a KIDS number.")}
               onPress={() => router.push({ pathname: "/claim", params: withId })}
             />
             <Row
               icon={<Search size={22} color={color.inkMuted} />}
-              title="Find my User ID"
-              line="Lost your KIDS card."
+              title={t("Find my User ID")}
+              line={t("Lost your KIDS card.")}
               onPress={() => router.push("/find-id")}
             />
             <Row
               icon={<UserPlus size={22} color={color.inkMuted} />}
-              title="Register"
-              line="New to KIDS."
+              title={t("Register")}
+              line={t("New to KIDS.")}
               onPress={() => router.push("/register")}
             />
           </View>

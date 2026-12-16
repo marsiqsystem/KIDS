@@ -6,6 +6,7 @@ import Svg, { Circle } from "react-native-svg";
 import { Btn, Card, Empty, Hero, Loading, Offline, Row, Screen, s } from "@/components/kit";
 import { useScreen } from "@/hooks/useScreen";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * Learn — the website's /app/learn and ChapterBrowse (board 07, 2A–2B).
@@ -44,6 +45,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 export default function Learn() {
   const { data, failed, refreshing, refresh } = useScreen<LearnModel>("/learn");
   const [query, setQuery] = useState("");
+  const t = useT();
   const [active, setActive] = useState<Set<Filter>>(new Set());
   const [subject, setSubject] = useState<string | null>(null);
   const chapters = useMemo(() => data?.chapters ?? [], [data]);
@@ -100,40 +102,40 @@ export default function Learn() {
 
   return (
     <Screen pad={false} top={color.maroon} onRefresh={refresh} refreshing={refreshing}>
-      <Hero title="Learn" chips={data.noStream ? undefined : [{ label: `${withVideo} videos` }]} />
+      <Hero title={t("Learn")} chips={data.noStream ? undefined : [{ label: t("{n} videos", { n: withVideo }) }]} />
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <Offline show={failed} />
         {data.noStream ? (
           <Card tone="dashed">
-            <Empty title="Your stream is not on file" line="Ask the office to add Arts, Commerce or Science, then your chapters appear here." />
+            <Empty title={t("Your stream is not on file")} line={t("Ask the office to add Arts, Commerce or Science, then your chapters appear here.")} />
           </Card>
         ) : (
           <>
             {data.recordedClasses > 0 && !subject && !query && active.size === 0 ? (
               <Row
                 icon={<PlayCircle size={22} color={color.maroon} />}
-                title="Class recordings"
-                line={`${data.recordedClasses} class${data.recordedClasses === 1 ? "" : "es"} to watch again`}
+                title={t("Class recordings")}
+                line={t("{n} to watch again", { n: data.recordedClasses })}
                 onPress={() => router.push("/recordings")}
               />
             ) : null}
             {!subject && !query && active.size === 0 ? (
               <View style={{ gap: 10 }}>
-                {mine.length > 0 ? <Text style={s.label}>My subjects · {mine.length}</Text> : null}
+                {mine.length > 0 ? <Text style={s.label}>{t("My subjects")} · {mine.length}</Text> : null}
                 {mine.map((x) => (
                   <Pressable key={x.section} onPress={() => setSubject(x.section)} style={s.row} accessibilityRole="button">
                     <SmallRing hue={x.hue} value={x.touched} total={x.chapters} />
                     <View style={{ flex: 1 }}>
                       <Text style={s.rowTitle}>{x.section}</Text>
                       <Text style={s.rowLine}>
-                        {x.touched === x.chapters ? `All ${x.chapters} chapters seen` : `${x.chapters} chapters · ${x.videos} videos`}
+                        {x.touched === x.chapters ? t("All {n} chapters seen", { n: x.chapters }) : t("{n} chapters · {v} videos", { n: x.chapters, v: x.videos })}
                       </Text>
                     </View>
                     <ChevronRight size={18} color={color.inkMuted} />
                   </Pressable>
                 ))}
 
-                {others.length > 0 ? <Text style={s.label}>Not chosen</Text> : null}
+                {others.length > 0 ? <Text style={s.label}>{t("Not chosen")}</Text> : null}
                 {others.map((x) => (
                   <Pressable key={x.section} onPress={() => setSubject(x.section)} style={[s.row, styles.off]} accessibilityRole="button">
                     <View style={[styles.badge, { borderColor: x.hue }]}>
@@ -142,13 +144,13 @@ export default function Learn() {
                     <View style={{ flex: 1 }}>
                       <Text style={s.rowTitle}>{x.section}</Text>
                       <Text style={s.rowLine}>
-                        {x.chapters} chapters · {x.questions} questions
+                        {t("{n} chapters · {q} questions", { n: x.chapters, q: x.questions })}
                       </Text>
                     </View>
                     {x.unseen > 0 ? <Text style={[styles.tag, styles.tagNew]}>+{x.unseen}</Text> : null}
                   </Pressable>
                 ))}
-                <Btn label="Change my subjects" kind="outline" onPress={() => router.push("/subjects")} />
+                <Btn label={t("Change my subjects")} kind="outline" onPress={() => router.push("/subjects")} />
               </View>
             ) : null}
 
@@ -157,10 +159,10 @@ export default function Learn() {
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search a chapter"
+                placeholder={t("Search a chapter")}
                 placeholderTextColor={color.inkFaint}
                 style={styles.searchInput}
-                accessibilityLabel="Search a chapter"
+                accessibilityLabel={t("Search a chapter")}
                 returnKeyType="search"
               />
             </View>
@@ -175,21 +177,21 @@ export default function Learn() {
                 const on = active.has(f.id);
                 return (
                   <Pressable key={f.id} onPress={() => toggle(f.id)} style={[styles.filter, on && styles.filterOn]} accessibilityState={{ selected: on }}>
-                    <Text style={[styles.filterText, on && { color: color.cream }]}>{f.label}</Text>
+                    <Text style={[styles.filterText, on && { color: color.cream }]}>{t(f.label)}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
             {groups.length === 0 ? (
-              <Text style={[s.line, { textAlign: "center" }]}>Nothing matches. Clear a filter.</Text>
+              <Text style={[s.line, { textAlign: "center" }]}>{t("Nothing matches. Clear a filter.")}</Text>
             ) : (
               groups.map((g) => (
                 <View key={g.section} style={{ gap: 6 }}>
                   <View style={[styles.groupHead, { borderLeftColor: g.hue }]}>
                     <Text style={styles.groupName}>{g.section}</Text>
                     <Text style={s.meta}>
-                      {g.rows.filter((r) => r.seen > 0).length} of {g.rows.length} chapters seen
+                      {t("{n} of {m} chapters seen", { n: g.rows.filter((r) => r.seen > 0).length, m: g.rows.length })}
                     </Text>
                   </View>
                   {g.rows.map((row) => (
@@ -202,18 +204,18 @@ export default function Learn() {
                         <Text style={styles.chapterName}>{row.chapter}</Text>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                           <Text style={s.meta}>
-                            {row.seen === 0 ? `${row.total} question${row.total === 1 ? "" : "s"}` : `${row.seen} of ${row.total} seen`}
+                            {row.seen === 0 ? t("{n} questions", { n: row.total }) : t("{n} of {m} seen", { n: row.seen, m: row.total })}
                           </Text>
                           {row.hasVideo ? (
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
                               <Play size={11} color={color.maroon} fill={color.maroon} />
-                              <Text style={[s.meta, { color: color.maroon }]}>Video</Text>
+                              <Text style={[s.meta, { color: color.maroon }]}>{t("Video")}</Text>
                             </View>
                           ) : null}
                         </View>
                       </View>
-                      {row.wrong > 0 ? <Text style={[styles.tag, styles.tagAgain]}>Weak</Text> : null}
-                      {row.seen === 0 ? <Text style={[styles.tag, styles.tagNew]}>New</Text> : null}
+                      {row.wrong > 0 ? <Text style={[styles.tag, styles.tagAgain]}>{t("Weak")}</Text> : null}
+                      {row.seen === 0 ? <Text style={[styles.tag, styles.tagNew]}>{t("New")}</Text> : null}
                       <ChevronRight size={18} color={color.inkMuted} />
                     </Pressable>
                   ))}

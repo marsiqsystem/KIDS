@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
+import { Text } from "@/components/Text";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft } from "lucide-react-native";
@@ -7,6 +8,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { router } from "expo-router";
 import type { OfflineStatus, QuestionStatus, ResultModel } from "@/lib/record";
 import { color, font, radius } from "@/theme";
+import { useT } from "@/lib/lang";
 
 /**
  * The result page's pieces — the native twins of the parts at the foot of the
@@ -73,6 +75,7 @@ export function Disc({ st, size }: { st: SheetState; size: number }) {
 /** The portal's night-sky header: name, class, roll, school and centre. */
 export function ResultHeader({ r }: { r: ResultModel }) {
   const insets = useSafeAreaInsets();
+  const t = useT();
   return (
     <>
       <LinearGradient colors={[pc.skyTop, pc.skyMid, pc.skyEnd]} style={[st.sky, { paddingTop: insets.top + 14 }]}>
@@ -88,17 +91,17 @@ export function ResultHeader({ r }: { r: ResultModel }) {
             <Circle cx={10} cy={10} r={9} fill="#0F7A69" />
             <Path d="M5.6 10.4l2.8 2.8 5.9-6.2" fill="none" stroke="#FFFFFF" strokeWidth={2.2} strokeLinecap="round" />
           </Svg>
-          <Text style={st.verifiedText}>Verified as {r.name}</Text>
+          <Text style={st.verifiedText}>{t("Verified as {name}", { name: r.name })}</Text>
         </View>
         <Text style={st.name} accessibilityRole="header">
           {r.name}
         </Text>
         <Text style={st.meta}>
-          Class {r.classLabel} · Roll {r.uid}
-          {r.stream ? ` · ${r.stream}` : " · Stream not recorded"}
+          {t("Class {c}", { c: r.classLabel })} · {t("Roll {uid}", { uid: r.uid })}
+          {r.stream ? ` · ${r.stream}` : ` · ${t("Stream not recorded")}`}
         </Text>
-        <Text style={st.place}>School — {r.school}</Text>
-        <Text style={st.place}>Exam centre — {r.centre}</Text>
+        <Text style={st.place}>{t("School")} — {r.school}</Text>
+        <Text style={st.place}>{t("Exam centre")} — {r.centre}</Text>
       </LinearGradient>
       <View style={{ height: 3, backgroundColor: color.gold }} />
     </>
@@ -107,13 +110,14 @@ export function ResultHeader({ r }: { r: ResultModel }) {
 
 /** The bar under the header on a marksheet: "← Both marksheets". */
 export function BackBar({ label }: { label: string }) {
+  const t = useT();
   return (
     <View style={st.backBar}>
       <Pressable onPress={() => router.back()} style={st.backBtn} accessibilityRole="button" hitSlop={4}>
         <ArrowLeft size={18} color={color.maroon} />
-        <Text style={st.backText}>Both marksheets</Text>
+        <Text style={st.backText}>{t("Both marksheets")}</Text>
       </Pressable>
-      <Text style={st.lbl}>{label}</Text>
+      <Text style={st.lbl}>{t(label)}</Text>
     </View>
   );
 }
@@ -269,12 +273,12 @@ export function Chips<T extends string>({ items, value, onChange }: { items: { i
  * phone, so the app never gives it.
  */
 export function Privacy() {
+  const t = useT();
   return (
     <Panel>
-      <Lbl>Keep this private</Lbl>
+      <Lbl>{t("Keep this private")}</Lbl>
       <P style={{ marginTop: 6 }}>
-        This is your account, on your phone. Your result opens only for someone signed in as you, and your account works on one phone at a time —
-        if you sign in somewhere else, this phone is signed out.
+        {t("This is your account, on your phone. Your result opens only for someone signed in as you, and your account works on one phone at a time — if you sign in somewhere else, this phone is signed out.")}
       </P>
     </Panel>
   );
@@ -285,18 +289,19 @@ export function Privacy() {
  * sheets are marked nobody knows who sat it.
  */
 export function OfflinePending() {
+  const t = useT();
   return (
     <Panel>
       <View style={{ flexDirection: "row" }}>
-        <Badge tone="maroon">Not published yet</Badge>
+        <Badge tone="maroon">{t("Not published yet")}</Badge>
       </View>
-      <Text style={[st.h3, { marginTop: 8 }]}>Offline (Written) Exam</Text>
-      <Text style={st.sub}>100 questions · OMR sheet · at your centre</Text>
-      <Note title="Still being marked">
+      <Text style={[st.h3, { marginTop: 8 }]}>{t("Offline (Written) Exam")}</Text>
+      <Text style={st.sub}>{t("100 questions · OMR sheet · at your centre")}</Text>
+      <Note title={t("Still being marked")}>
         <P style={{ marginBottom: 6 }}>
-          Your written sheet was collected at the centre and is being assessed by hand. When it is done, your marks will appear on this same page.
+          {t("Your written sheet was collected at the centre and is being assessed by hand. When it is done, your marks will appear on this same page.")}
         </P>
-        <P>There is nothing more for you to do, and no date has been announced yet. Check back here.</P>
+        <P>{t("There is nothing more for you to do, and no date has been announced yet. Check back here.")}</P>
       </Note>
     </Panel>
   );

@@ -194,7 +194,7 @@ function Request({ r, sel }: { r: AccountRequestRow; sel: Selection }) {
             </span>
           </p>
           <p className="mt-0.5 text-xs text-[#6B5B5D]">
-            {r.kind === "reset" ? "Forgot password" : "Open my account"} · sent {when(r.requested_at)}
+            {r.kind === "reset" ? "Forgot password" : r.via === "link" ? "Joined from the family link" : "Open my account"} · sent {when(r.requested_at)}
             {r.typed_dob ? (
               <>
                 {" "}· date of birth typed <span className="font-mono text-[#4A3A3C]">{r.typed_dob}</span>

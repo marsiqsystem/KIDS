@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
  * Approved — sign this phone in, with nothing typed. The website's
  * openApprovedAction, for the native app.
  *
- * POST { deviceId } → { ok: true, token, expiresAt, mustChange: true, uid }
+ * POST { deviceId } → { ok: true, token, expiresAt, mustChange, uid }
+ *   (mustChange is false for a family-link join: no password to choose)
  *                   | { ok: false } when there was nothing to open
  *
  * takeHandoff uses the approval once (src/lib/app/handoff.ts) and opens the
@@ -26,5 +27,5 @@ export async function POST(request: NextRequest) {
 
   await bindDevice(handed.uid, id, request.headers.get("user-agent"));
   const { token, expiresAt } = issueToken(handed.uid, id);
-  return json({ ok: true, token, expiresAt, mustChange: true, uid: handed.uid });
+  return json({ ok: true, token, expiresAt, mustChange: handed.mustChange, uid: handed.uid });
 }

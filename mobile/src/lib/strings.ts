@@ -12,6 +12,15 @@
 type Row = { bn: string; hi: string; ur: string };
 
 export const STRINGS: Record<string, Row> = {
+  // ---- Join from the family's own link (19 Dec 2026) ----
+  "Join the KIDS app": { bn: "KIDS অ্যাপে যোগ দাও", hi: "KIDS ऐप से जुड़ो", ur: "KIDS ایپ سے جڑیں" },
+  "Loading…": { bn: "আসছে…", hi: "आ रहा है…", ur: "آ رہا ہے…" },
+  "This link is not right. Ask the KIDS office to send it again.": { bn: "এই লিংকটা ঠিক নেই। KIDS অফিসকে আবার পাঠাতে বলো।", hi: "यह लिंक सही नहीं है। KIDS ऑफिस से दोबारा भेजने को कहो।", ur: "یہ لنک صحیح نہیں ہے۔ KIDS آفس سے دوبارہ بھیجنے کو کہیں۔" },
+  "Close the app fully and tap the link again.": { bn: "অ্যাপটা পুরো বন্ধ করে আবার লিংকে টেপো।", hi: "ऐप पूरा बंद करके लिंक फिर से दबाओ।", ur: "ایپ پوری بند کرکے لنک دوبارہ دبائیں۔" },
+  "You are already on the app. Sign in with your User ID and password, or ask the KIDS office.": { bn: "তুমি আগেই অ্যাপে আছো। ইউজার আইডি আর পাসওয়ার্ড দিয়ে সাইন ইন করো, না পারলে KIDS অফিসকে বলো।", hi: "तुम पहले से ऐप पर हो। यूज़र आईडी और पासवर्ड से साइन इन करो, या KIDS ऑफिस से पूछो।", ur: "آپ پہلے سے ایپ پر ہیں۔ یوزر آئی ڈی اور پاس ورڈ سے سائن اِن کریں، یا KIDS آفس سے پوچھیں۔" },
+  "Ask the KIDS office.": { bn: "KIDS অফিসকে জিজ্ঞেস করো।", hi: "KIDS ऑफिस से पूछो।", ur: "KIDS آفس سے پوچھیں۔" },
+  "Tap Join. The KIDS office will open your account on this phone. No password needed.": { bn: "যোগ দাও-তে টেপো। KIDS অফিস এই ফোনে তোমার অ্যাকাউন্ট খুলে দেবে। কোনো পাসওয়ার্ড লাগবে না।", hi: "जुड़ो दबाओ। KIDS ऑफिस इसी फ़ोन पर तुम्हारा अकाउंट खोल देगा। कोई पासवर्ड नहीं चाहिए।", ur: "شامل ہوں دبائیں۔ KIDS آفس اسی فون پر آپ کا اکاؤنٹ کھول دے گا۔ کوئی پاس ورڈ نہیں چاہیے۔" },
+
   // ---- Profile ----
   "Your coaching": { bn: "তোমার কোচিং", hi: "तुम्हारी कोचिंग", ur: "آپ کی کوچنگ" },
   "week of {n}": { bn: "{n} সপ্তাহের মধ্যে", hi: "{n} हफ़्तों में से", ur: "{n} ہفتوں میں سے" },

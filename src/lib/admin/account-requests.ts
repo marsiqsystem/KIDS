@@ -26,6 +26,8 @@ export interface AccountRequestRow {
   father_name: string | null;
   guardian_phone: string | null;
   typed_dob: string | null;
+  /** 'link' = sent from the family's own signed link (src/lib/app/join-link.ts). */
+  via: string | null;
   requested_at: Date;
   /** From the register. */
   name: string;
@@ -52,7 +54,7 @@ export interface AccountRequestRow {
 export async function pendingAccountRequests(limit = 500): Promise<AccountRequestRow[]> {
   const rows = (await sql`
     select q.id::text, q.uid, q.kind, q.typed_name, q.father_name, q.guardian_phone,
-           q.typed_dob, q.requested_at,
+           q.typed_dob, q.via, q.requested_at,
            s.name, s.class, s.stream, s.school_name, s.centre_code,
            g.guardian_name as file_father, g.phone as file_phone,
            (select count(*)::int from app_account_requests o

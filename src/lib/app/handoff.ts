@@ -110,7 +110,9 @@ export async function doorStatus(deviceId: string): Promise<DoorStatus> {
  * The caller -- a server action -- binds the device and sets the cookie. This
  * only decides, once, whether it may.
  */
-export async function takeHandoff(deviceId: string): Promise<{ uid: string; via: "registration" | "claim" | "reset" } | null> {
+export async function takeHandoff(
+  deviceId: string,
+): Promise<{ uid: string; via: "registration" | "claim" | "reset"; mustChange: boolean } | null> {
   // Registration first: a phone that registered has no other business here.
   const [reg] = (await sql`
     update app_registrations r
@@ -127,8 +129,8 @@ export async function takeHandoff(deviceId: string): Promise<{ uid: string; via:
      returning r.uid
   `) as { uid: string }[];
   if (reg) {
-    await openWithUnknownPassword(reg.uid, "registration");
-    return { uid: reg.uid, via: "registration" };
+    await openWithUnknownPassword(reg.uid, "registration", true);
+    return { uid: reg.uid, via: "registration", mustChange: true };
   }
 
   const [req] = (await sql`
@@ -141,11 +143,13 @@ export async function takeHandoff(deviceId: string): Promise<{ uid: string; via:
               limit 1
            )
        and q.opened_at is null
-     returning q.uid, q.kind
-  `) as { uid: string; kind: "claim" | "reset" }[];
+     returning q.uid, q.kind, q.via
+  `) as { uid: string; kind: "claim" | "reset"; via: string | null }[];
   if (req) {
-    await openWithUnknownPassword(req.uid, req.kind);
-    return { uid: req.uid, via: req.kind };
+    // A family link (Umar, 19 Dec 2026): no password to choose, straight to Home.
+    const byLink = req.via === "link";
+    await openWithUnknownPassword(req.uid, req.kind, !byLink);
+    return { uid: req.uid, via: req.kind, mustChange: !byLink };
   }
 
   return null;
@@ -158,15 +162,19 @@ export async function takeHandoff(deviceId: string): Promise<{ uid: string; via:
  * where somebody is shown the password: here there is nobody to show it to,
  * because the session is the handover.
  */
-async function openWithUnknownPassword(uid: string, via: "registration" | "claim" | "reset"): Promise<void> {
+async function openWithUnknownPassword(
+  uid: string,
+  via: "registration" | "claim" | "reset",
+  mustChange: boolean,
+): Promise<void> {
   const hash = await hashPassword(randomBytes(24).toString("base64url"));
   await sql`
     insert into app_accounts (uid, password_hash, must_change)
-    values (${uid}, ${hash}, true)
+    values (${uid}, ${hash}, ${mustChange})
     on conflict (uid) do update
       set password_hash   = ${hash},
           password_set_at = now(),
-          must_change     = true,
+          must_change     = ${mustChange},
           failed_attempts = 0,
           locked_until    = null
   `;
@@ -228,4 +236,47 @@ export async function askToOpen(input: {
   `;
   await logAppEvent(input.uid, "open_requested", { kind });
   return { ok: true };
+}
+
+/* ---------------------------------------------------- the family link --- */
+
+export type LinkAsked =
+  | { ok: true; uid: string }
+  | { ok: false; reason: "bad_link" | "no_device" | "on_app" };
+
+/**
+ * "Join" from the family's own link (src/lib/app/join-link.ts).
+ *
+ * The code is the proof, so nothing is typed: the request is filed with the
+ * register's own name and the workbook's father and phone, which makes it a
+ * "matched" first claim that the Claims tab's bulk approve takes. `via = 'link'`
+ * makes the approved account open with no password to choose (Umar, 19 Dec
+ * 2026).
+ *
+ * A child already on the app is told to sign in, not given a reset: a reset
+ * signs the existing phone out, and a forwarded link must never do that.
+ */
+export async function askByLink(uid: string, deviceId: string | null): Promise<LinkAsked> {
+  if (!deviceId) return { ok: false, reason: "no_device" };
+  const student = await findStudent(uid);
+  if (!student || student.is_demo) return { ok: false, reason: "bad_link" };
+  if (await findAccount(uid)) return { ok: false, reason: "on_app" };
+
+  const [g] = (await sql`
+    select guardian_name, phone from register_guardians where uid = ${uid}
+  `) as { guardian_name: string | null; phone: string | null }[];
+
+  await sql`
+    update app_account_requests set status = 'withdrawn'
+     where device_id = ${deviceId} and status = 'pending'
+  `;
+  await sql`
+    insert into app_account_requests
+      (uid, kind, typed_name, father_name, guardian_phone, device_id, via)
+    values
+      (${uid}, 'claim', ${student.name}, ${g?.guardian_name ?? null}, ${g?.phone?.slice(0, 20) ?? null},
+       ${deviceId}, 'link')
+  `;
+  await logAppEvent(uid, "open_requested", { kind: "claim", via: "link" });
+  return { ok: true, uid };
 }

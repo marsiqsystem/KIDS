@@ -62,10 +62,11 @@ export function useDoorWatch() {
         setApplication(r.application);
         if (d.state === "ready") {
           setOpening(true);
-          const o = await api<{ ok: boolean; token?: string }>("/door/open", { method: "POST", body: { deviceId: id } });
-          // On success the layout swaps the door for "choose your password".
+          const o = await api<{ ok: boolean; token?: string; mustChange?: boolean }>("/door/open", { method: "POST", body: { deviceId: id } });
+          // On success the layout swaps the door for "choose your password" -- or,
+          // for a family-link join, straight for Home (mustChange false).
           step("door.open", o.ok && o.token ? "ok" : "refused");
-          if (o.ok && o.token) await adopt(o.token, true);
+          if (o.ok && o.token) await adopt(o.token, o.mustChange ?? true);
           else if (!stopped) {
             setOpening(false);
             setDoor({ state: "none" });

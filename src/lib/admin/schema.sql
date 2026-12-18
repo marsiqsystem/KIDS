@@ -676,6 +676,10 @@ alter table app_account_requests add column if not exists father_name text;
 -- DD-MM-YYYY as typed. For a child with no date of birth on the register this is
 -- the only one anybody has; it is shown to the office, never written anywhere.
 alter table app_account_requests add column if not exists typed_dob   text;
+-- 'link' when the request came from the family's own signed link
+-- (src/lib/app/join-link.ts, Umar 19 Dec 2026). Such an account opens with no
+-- password to choose; null for every request typed by hand.
+alter table app_account_requests add column if not exists via text;
 
 -- The master workbook's Father / Guardian and Contact Number, per student.
 --

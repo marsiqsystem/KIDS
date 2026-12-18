@@ -304,7 +304,7 @@ export async function openApprovedAction(deviceId: string): Promise<{ opened: fa
   const userAgent = (await headers()).get("user-agent");
   await bindDevice(handed.uid, id, userAgent);
   await createSession(handed.uid, id);
-  redirect("/app/profile/password?must=1&opened=1");
+  redirect(handed.mustChange ? "/app/profile/password?must=1&opened=1" : "/app");
 }
 
 export type AskState = { field?: "uid" | "name" | "father" | "phone"; message?: string; ok?: boolean };

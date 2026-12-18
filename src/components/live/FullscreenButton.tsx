@@ -17,10 +17,19 @@ import { Maximize2, Minimize2 } from "lucide-react";
  * side (the phone still thought it was upright, so the camera sent a tall,
  * turned picture). So on a phone a big bar now covers the top of the room
  * until it is tapped, and comes back whenever full screen is left.
+ *
+ * 18 Dec 2026: every recording from 16–18 Dec (four teachers) was still on its
+ * side, and so was the live picture students saw. Teachers could press "Not
+ * now", and a full screen that stays upright (the lock refused, auto-rotate
+ * off) also hid the bar. So for a teacher on a phone, the bar now has no way
+ * to skip it. It stays until the screen itself is sideways, and if full screen
+ * is on but the screen is still upright, it says to turn auto-rotate on.
+ * Admins keep "Not now", so the office can look in from a phone held upright.
  */
-export default function FullscreenButton() {
+export default function FullscreenButton({ skippable = false }: { skippable?: boolean }) {
   const [full, setFull] = useState(false);
   const [phone, setPhone] = useState(false);
+  const [sideways, setSideways] = useState(false);
   const [later, setLater] = useState(false);
 
   useEffect(() => {
@@ -36,9 +45,15 @@ export default function FullscreenButton() {
     const syncPhone = () => setPhone(mq.matches);
     syncPhone();
     mq.addEventListener("change", syncPhone);
+    // What the camera follows: the screen's own way round, not the hand's.
+    const land = window.matchMedia("(orientation: landscape)");
+    const syncSideways = () => setSideways(land.matches);
+    syncSideways();
+    land.addEventListener("change", syncSideways);
     return () => {
       document.removeEventListener("fullscreenchange", sync);
       mq.removeEventListener("change", syncPhone);
+      land.removeEventListener("change", syncSideways);
     };
   }, []);
 
@@ -59,26 +74,38 @@ export default function FullscreenButton() {
     }
   }
 
-  const nag = phone && !full && !later;
+  // Sideways is the only way out for a teacher. Admins may also wave it away.
+  const nag = phone && !sideways && !(skippable && later);
+  // Full screen is on, yet the screen stayed upright: the lock was refused.
+  const stuck = full && !sideways;
 
   return (
     <>
     {nag ? (
       <div className="fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 bg-[#7B1E2B] px-4 py-4 text-center text-white shadow-lg">
-        <button
-          type="button"
-          onClick={toggle}
-          className="w-full max-w-md rounded-lg bg-white px-4 py-3 text-base font-bold text-[#7B1E2B]"
-        >
-          📱 Tap here, then hold the phone sideways
-        </button>
+        {stuck ? (
+          <p className="w-full max-w-md rounded-lg bg-white px-4 py-3 text-base font-bold text-[#7B1E2B]">
+            📱 Turn auto-rotate on, then hold the phone sideways
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={toggle}
+            className="w-full max-w-md rounded-lg bg-white px-4 py-3 text-base font-bold text-[#7B1E2B]"
+          >
+            📱 Tap here, then hold the phone sideways
+          </button>
+        )}
         <p className="text-xs leading-snug">
-          Otherwise students and the recording see the class on its side. On an iPhone, turn
-          auto-rotate on and hold the phone sideways.
+          Your phone is upright, so students and the recording see the board on its side. Swipe
+          down from the top of the screen, switch on Auto-rotate, and turn the phone sideways.
+          This bar goes away by itself once the screen is sideways.
         </p>
-        <button type="button" onClick={() => setLater(true)} className="text-xs underline">
-          Not now
-        </button>
+        {skippable ? (
+          <button type="button" onClick={() => setLater(true)} className="text-xs underline">
+            Not now
+          </button>
+        ) : null}
       </div>
     ) : null}
     <button

@@ -102,7 +102,7 @@ export default async function TeacherRoom({ params }: { params: Promise<{ id: st
         </span>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <BoardCodeButton getCode={boardCodeForClass.bind(null, id)} />
-          <FullscreenButton />
+          <FullscreenButton skippable={staff.role === "admin"} />
         </div>
       </header>
 

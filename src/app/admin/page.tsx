@@ -16,7 +16,7 @@ import { awardState, centresOverview, papersForAdmin } from "@/lib/admin/exams";
 import { centreChoices, districtsOf, schoolsForAdmin } from "@/lib/admin/schools";
 import { contentChapters } from "@/lib/admin/content";
 import { liveConfigured } from "@/lib/live/jitsi";
-import { districtLabel, isExactUid, readStudentFilter } from "@/lib/admin/student-filter";
+import { DISTRICTS, districtOfCentre, isExactUid, readStudentFilter } from "@/lib/admin/student-filter";
 import { desksFor } from "@/lib/exam/checkin";
 import Bootstrap from "@/components/admin/Bootstrap";
 import StaffSignIn from "@/components/admin/StaffSignIn";
@@ -192,12 +192,14 @@ async function loadSchoolAdmin() {
   return { schools: await schoolsForAdmin(), centres, districts: districtsOf(centres) };
 }
 
-/** The Students tab's district picker: each UID first digit, named by its places. */
+/**
+ * The Students tab's district picker: real districts, each with its centres.
+ * Only districts that have a centre in use are offered.
+ */
 async function loadDistricts() {
   const centres = await centreChoices();
-  return districtsOf(centres).map((d) => ({
-    digit: d.digit,
-    label: districtLabel(d.digit, centres.filter((c) => c.digit === d.digit)),
-    centres: centres.filter((c) => c.digit === d.digit).map((c) => c.centre_code),
-  }));
+  return DISTRICTS.map((name) => ({
+    name,
+    centres: centres.filter((c) => districtOfCentre(c.centre_code) === name).map((c) => c.centre_code),
+  })).filter((d) => d.centres.length > 0);
 }

@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { currentStaff } from "@/lib/admin/session";
 import { exportStudents, type StudentExportRow } from "@/lib/admin/students";
-import { placeOfCentre, readStudentFilter, type StudentFilter } from "@/lib/admin/student-filter";
+import { districtOfCentre, readStudentFilter, type StudentFilter } from "@/lib/admin/student-filter";
 import { istStamp } from "@/lib/admin/csv";
 
 export const dynamic = "force-dynamic";
@@ -90,7 +90,7 @@ function studentsSheet(book: ExcelJS.Workbook, rows: StudentExportRow[]) {
       school_code: r.school_code,
       centre_code: r.centre_code,
       centre_name: r.centre_name,
-      district: `${r.uid.charAt(0)} · ${placeOfCentre(r.centre_code) ?? r.centre_name}`,
+      district: districtOfCentre(r.centre_code),
       app: appState(r),
       batches: r.batches ?? "",
     }),
@@ -166,7 +166,7 @@ function aboutSheet(book: ExcelJS.Workbook, f: StudentFilter, count: number) {
     ["Made", istStamp(new Date())],
     ["Students", String(count)],
     ["Class", f.cls || "All"],
-    ["District (UID first digit)", f.district || "All"],
+    ["District", f.district || "All"],
     ["Centre", f.centre || "All"],
     ["School", f.school ? f.school.replace("|", " ") : "All"],
     ["App", f.app === "yes" ? "On the app" : f.app === "no" ? "Not on the app" : "Everyone"],
@@ -181,7 +181,7 @@ function aboutSheet(book: ExcelJS.Workbook, f: StudentFilter, count: number) {
 function fileName(f: StudentFilter): string {
   const bits = ["kids-students"];
   if (f.cls) bits.push(`class-${f.cls}`);
-  if (f.district) bits.push(`district-${f.district}`);
+  if (f.district) bits.push(f.district.replace(/\s+/g, "-"));
   if (f.centre) bits.push(f.centre);
   if (f.school) bits.push(f.school.replace("|", "-"));
   if (f.app) bits.push(f.app === "yes" ? "on-app" : "not-on-app");

@@ -13,7 +13,7 @@ import { CENTRES } from "@/lib/centres";
 export interface StudentFilter {
   /** IX | X | XI | XII, or "" for all. */
   cls: string;
-  /** The UID's first digit — the district, as the Centres tab defines it. */
+  /** A district's name, e.g. "Howrah": see DISTRICTS. */
   district: string;
   /** CTR-xx, or "". */
   centre: string;
@@ -43,7 +43,7 @@ export function readStudentFilter(p: Params): StudentFilter {
   const app = one(p, "sapp");
   return {
     cls: CLASSES.has(cls) ? cls : "",
-    district: /^\d$/.test(district) ? district : "",
+    district: DISTRICTS.includes(district) ? district : "",
     centre: /^CTR-\d{2}$/.test(centre) ? centre : "",
     school: /^CTR-\d{2}\|SC-\d{2}$/.test(school) ? school : "",
     app: app === "yes" || app === "no" ? app : "",
@@ -72,21 +72,54 @@ export function isExactUid(q: string): boolean {
 }
 
 /**
- * The place a centre sits in, from the public centre list ("Kidderpore,
- * Kolkata" → "Kolkata"). Centres added since July are not in that list and
- * give null; their own name stands in for them.
+ * The district each centre is in.
+ *
+ * NOT the UID's first digit. That digit was set by hand when the admit cards
+ * were numbered and is a zone, not a district: Kolkata is split across 1 and 3,
+ * digit 1 also holds Kankinara and one Rishra student, and Rishra is otherwise
+ * 5. A student's district is the district of their centre.
+ *
+ * CTR-01..21 come from the public centre list (src/lib/centres.ts). Centres
+ * added since are listed here by hand; a centre added in the console after
+ * this shows as "Other" until a line is added for it.
  */
-export function placeOfCentre(centreCode: string): string | null {
+const LATER_CENTRES: Record<string, string> = {
+  "CTR-22": "South 24 Parganas", // Bawali
+  "CTR-23": "Purba Medinipur", // Chaitanyapur
+  "CTR-24": "Paschim Medinipur", // Kharagpur
+  "CTR-25": "Kolkata", // Arya Parishad Vidyalaya
+  "CTR-26": "Kolkata", // Matiaburj
+  "CTR-27": "Howrah", // Sir Syed Ahmed; its schools came from CTR-15 Howrah
+};
+
+export const OTHER_DISTRICT = "Other";
+
+/** Every centre code that has a district; any other centre is "Other". */
+export const KNOWN_CENTRES: string[] = [
+  ...Object.keys(CENTRES).map((k) => `CTR-${k}`),
+  ...Object.keys(LATER_CENTRES),
+];
+
+/** The district a centre is in ("Kidderpore, Kolkata" → "Kolkata"). */
+export function districtOfCentre(centreCode: string): string {
   const c = CENTRES[centreCode.replace(/^CTR-/, "")];
-  if (!c) return null;
+  if (!c) return LATER_CENTRES[centreCode] ?? OTHER_DISTRICT;
   const parts = c.district.split(",").map((s) => s.trim());
   const last = parts[parts.length - 1];
   return /kolkata/i.test(last) ? "Kolkata" : last;
 }
 
-/** "District 1 — Kolkata, Howrah": what the office reads in the picker. */
-export function districtLabel(digit: string, centres: { centre_code: string; centre_name: string }[]): string {
-  const places = [...new Set(centres.map((c) => placeOfCentre(c.centre_code) ?? c.centre_name))];
-  const shown = places.slice(0, 3).join(", ") + (places.length > 3 ? ` +${places.length - 3}` : "");
-  return `District ${digit}${shown ? ` — ${shown}` : ""}`;
+/** Every district, A to Z, then Other. */
+export const DISTRICTS: string[] = [
+  ...new Set([
+    ...Object.keys(CENTRES).map((k) => districtOfCentre(`CTR-${k}`)),
+    ...Object.values(LATER_CENTRES),
+  ]),
+]
+  .sort((a, b) => a.localeCompare(b))
+  .concat(OTHER_DISTRICT);
+
+/** The centre codes in a district, out of those given. */
+export function centresInDistrict(district: string, centreCodes: string[]): string[] {
+  return centreCodes.filter((c) => districtOfCentre(c) === district);
 }

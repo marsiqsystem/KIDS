@@ -7,9 +7,8 @@ import type { StudentFilter } from "@/lib/admin/student-filter";
 import { EXPORT_LINK } from "./ui";
 
 export interface DistrictOption {
-  digit: string;
-  label: string;
-  /** The centre codes whose UIDs start with this digit. */
+  name: string;
+  /** The centre codes in this district. */
   centres: string[];
 }
 
@@ -44,7 +43,7 @@ export default function StudentFilters({
   const [centre, setCentre] = useState(filter.centre);
 
   const inDistrict = (code: string) =>
-    !district || (districts.find((d) => d.digit === district)?.centres.includes(code) ?? false);
+    !district || (districts.find((d) => d.name === district)?.centres.includes(code) ?? false);
 
   const centres = [...new Map(schools.map((s) => [s.centre_code, s.centre_name])).entries()]
     .filter(([code]) => inDistrict(code))
@@ -94,12 +93,12 @@ export default function StudentFilters({
               }
               queueMicrotask(submit);
             }}
-            className={`${sel} max-w-[240px]`}
+            className={`${sel} max-w-[200px]`}
           >
             <option value="">All districts</option>
             {districts.map((d) => (
-              <option key={d.digit} value={d.digit}>
-                {d.label}
+              <option key={d.name} value={d.name}>
+                {d.name}
               </option>
             ))}
           </select>

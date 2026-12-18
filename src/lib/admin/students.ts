@@ -1,5 +1,7 @@
 import { sql } from "@/lib/exam/db";
-import type { StudentFilter } from "@/lib/admin/student-filter";
+import {
+  DISTRICTS, KNOWN_CENTRES, OTHER_DISTRICT, centresInDistrict, type StudentFilter,
+} from "@/lib/admin/student-filter";
 
 /**
  * The student register, as the office needs to see it.
@@ -164,7 +166,9 @@ export async function listStudents(
       left join app_accounts a on a.uid = s.uid
      where not s.is_demo
        and (${w.cls} = '' or s.class = ${w.cls})
-       and (${w.district} = '' or left(s.uid, 1) = ${w.district})
+       and (${w.district} = '' or (case when ${w.otherDistrict}
+                                        then not (s.centre_code = any(${w.known}::text[]))
+                                        else s.centre_code = any(${w.inDistrict}::text[]) end))
        and (${w.centre} = '' or s.centre_code = ${w.centre})
        and (${w.schoolCentre} = '' or (s.centre_code = ${w.schoolCentre} and s.school_code = ${w.schoolCode}))
        and (${w.app} = '' or (a.uid is not null) = (${w.app} = 'yes'))
@@ -192,7 +196,9 @@ export async function listStudents(
       left join register_guardians g on g.uid = s.uid
      where not s.is_demo
        and (${w.cls} = '' or s.class = ${w.cls})
-       and (${w.district} = '' or left(s.uid, 1) = ${w.district})
+       and (${w.district} = '' or (case when ${w.otherDistrict}
+                                        then not (s.centre_code = any(${w.known}::text[]))
+                                        else s.centre_code = any(${w.inDistrict}::text[]) end))
        and (${w.centre} = '' or s.centre_code = ${w.centre})
        and (${w.schoolCentre} = '' or (s.centre_code = ${w.schoolCentre} and s.school_code = ${w.schoolCode}))
        and (${w.app} = '' or (a.uid is not null) = (${w.app} = 'yes'))
@@ -239,7 +245,9 @@ export async function exportStudents(f: StudentFilter): Promise<StudentExportRow
       left join register_guardians g on g.uid = s.uid
      where not s.is_demo
        and (${w.cls} = '' or s.class = ${w.cls})
-       and (${w.district} = '' or left(s.uid, 1) = ${w.district})
+       and (${w.district} = '' or (case when ${w.otherDistrict}
+                                        then not (s.centre_code = any(${w.known}::text[]))
+                                        else s.centre_code = any(${w.inDistrict}::text[]) end))
        and (${w.centre} = '' or s.centre_code = ${w.centre})
        and (${w.schoolCentre} = '' or (s.centre_code = ${w.schoolCentre} and s.school_code = ${w.schoolCode}))
        and (${w.app} = '' or (a.uid is not null) = (${w.app} = 'yes'))
@@ -256,9 +264,16 @@ function whereArgs(f: StudentFilter) {
   const q = f.q.trim().toLowerCase();
   // % and _ typed by the office are letters, not wildcards.
   const esc = q.replace(/[\\%_]/g, (c) => "\\" + c);
+  // A district is the set of centres in it; "Other" is every centre not yet
+  // given one. See districtOfCentre().
+  const known = KNOWN_CENTRES;
+  const isKnown = DISTRICTS.includes(f.district);
   return {
     cls: f.cls,
-    district: f.district,
+    district: isKnown ? f.district : "",
+    otherDistrict: f.district === OTHER_DISTRICT,
+    known,
+    inDistrict: centresInDistrict(f.district, known),
     centre: f.centre,
     schoolCentre,
     schoolCode,

@@ -16,6 +16,7 @@ import { awardState, centresOverview, papersForAdmin } from "@/lib/admin/exams";
 import { centreChoices, districtsOf, schoolsForAdmin } from "@/lib/admin/schools";
 import { contentChapters } from "@/lib/admin/content";
 import { liveConfigured } from "@/lib/live/jitsi";
+import { districtLabel, isExactUid, readStudentFilter } from "@/lib/admin/student-filter";
 import { desksFor } from "@/lib/exam/checkin";
 import Bootstrap from "@/components/admin/Bootstrap";
 import StaffSignIn from "@/components/admin/StaffSignIn";
@@ -53,8 +54,8 @@ export default async function AdminPage({
 }: {
   searchParams: Promise<{
     tab?: string; q?: string; batch?: string; school?: string; cls?: string;
-    /** Register listing: which class to show, and which page of it. */
-    sclass?: string; page?: string;
+    /** Register listing: its filters (see student-filter.ts), and which page of it. */
+    sclass?: string; sdist?: string; scentre?: string; sschool?: string; sapp?: string; page?: string;
   }>;
 }) {
   const staff = await currentStaff();
@@ -67,10 +68,8 @@ export default async function AdminPage({
   // Nothing else on this screen is reachable until the issued password is gone.
   if (staff.must_change) return <FirstPassword staff={staff} />;
 
-  const {
-    tab = "overview", q = "", batch = "", school = "", cls = "X",
-    sclass = "", page = "1",
-  } = await searchParams;
+  const params = await searchParams;
+  const { tab = "overview", q = "", batch = "", school = "", cls = "X", page = "1" } = params;
   const isAdmin = staff.role === "admin";
 
   /**
@@ -130,13 +129,14 @@ export default async function AdminPage({
           ? { batch: open, members: await batchMembers(open.id), teachers: await batchTeachers(open.id) }
           : null
       }
-      students={tab === "students" && q ? await searchStudents(q) : []}
+      students={tab === "students" && isExactUid(q) ? await searchStudents(q) : []}
       schools={tab === "students" ? await listSchools() : []}
       register={
-        tab === "students" && !q
-          ? await listStudents({ cls: sclass, page: Number(page) || 1 })
+        tab === "students" && !isExactUid(q)
+          ? await listStudents(readStudentFilter(params), { page: Number(page) || 1 })
           : null
       }
+      districts={tab === "students" ? await loadDistricts() : []}
       events={tab === "audit" ? await recentEvents(150) : []}
       classes={tab === "classes" ? await recentClasses() : []}
       posts={tab === "posts" ? await listPosts() : []}
@@ -190,4 +190,14 @@ async function loadContent(raw: string) {
 async function loadSchoolAdmin() {
   const centres = await centreChoices();
   return { schools: await schoolsForAdmin(), centres, districts: districtsOf(centres) };
+}
+
+/** The Students tab's district picker: each UID first digit, named by its places. */
+async function loadDistricts() {
+  const centres = await centreChoices();
+  return districtsOf(centres).map((d) => ({
+    digit: d.digit,
+    label: districtLabel(d.digit, centres.filter((c) => c.digit === d.digit)),
+    centres: centres.filter((c) => c.digit === d.digit).map((c) => c.centre_code),
+  }));
 }

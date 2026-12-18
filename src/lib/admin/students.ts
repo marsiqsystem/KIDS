@@ -1,4 +1,5 @@
 import { sql } from "@/lib/exam/db";
+import type { StudentFilter } from "@/lib/admin/student-filter";
 
 /**
  * The student register, as the office needs to see it.
@@ -133,29 +134,42 @@ export async function searchStudents(query: string, limit = 100): Promise<Studen
 }
 
 /**
- * The register itself, a page at a time.
+ * The register itself, a page at a time, narrowed by the Students tab's filters.
  *
  * The screen used to show nothing at all until somebody typed a search, which
  * reads as a broken page: the office opens Students to see the register, not
- * only to look one child up. So the tab now opens on the register, ordered by
- * name, 100 to a page, with the same rows the search returns.
+ * only to look one child up. So the tab opens on the register, ordered by name,
+ * 100 to a page, with the same rows the search returns.
  *
- * Still never the whole register in one response — 9,652 names is a download,
- * not a page — and still demo-free, for the reason this file's header gives.
- * A class filter is offered because "show me Class X" is the question the
- * office actually asks, and it narrows 9,652 to something a person can page
- * through.
+ * Filters (18 Dec 2026): class, district, centre, school, on the app or not,
+ * and name/school text — "every Class X child at this school" is the question
+ * the office asks, and the answer goes to Excel through exportStudents() with
+ * the same WHERE.
+ *
+ * Still never the whole register in one page response — 9,652 names is a
+ * download, not a page — and still demo-free, for the reason this file's header
+ * gives.
  */
 export async function listStudents(
-  opts: { cls?: string; page?: number; limit?: number } = {},
-): Promise<{ rows: StudentRow[]; total: number; page: number; pages: number; cls: string }> {
+  f: StudentFilter,
+  opts: { page?: number; limit?: number } = {},
+): Promise<{ rows: StudentRow[]; total: number; page: number; pages: number; filter: StudentFilter }> {
   const limit = opts.limit ?? 100;
-  const cls = CLASSES.has(opts.cls ?? "") ? (opts.cls as string) : "";
   const page = Math.max(1, Math.floor(opts.page ?? 1));
+  const w = whereArgs(f);
 
   const [count] = (await sql`
-    select count(*)::int as n from students s
-     where not s.is_demo and (${cls} = '' or s.class = ${cls})
+    select count(*)::int as n
+      from students s
+      left join app_accounts a on a.uid = s.uid
+     where not s.is_demo
+       and (${w.cls} = '' or s.class = ${w.cls})
+       and (${w.district} = '' or left(s.uid, 1) = ${w.district})
+       and (${w.centre} = '' or s.centre_code = ${w.centre})
+       and (${w.schoolCentre} = '' or (s.centre_code = ${w.schoolCentre} and s.school_code = ${w.schoolCode}))
+       and (${w.app} = '' or (a.uid is not null) = (${w.app} = 'yes'))
+       and (${w.like} = '' or lower(s.name) like ${w.like} or lower(s.school_name) like ${w.like}
+            or s.uid like ${w.uidPrefix})
   `) as { n: number }[];
   const total = count?.n ?? 0;
   const pages = Math.max(1, Math.ceil(total / limit));
@@ -176,16 +190,83 @@ export async function listStudents(
       from students s
       left join app_accounts a on a.uid = s.uid
       left join register_guardians g on g.uid = s.uid
-     where not s.is_demo and (${cls} = '' or s.class = ${cls})
+     where not s.is_demo
+       and (${w.cls} = '' or s.class = ${w.cls})
+       and (${w.district} = '' or left(s.uid, 1) = ${w.district})
+       and (${w.centre} = '' or s.centre_code = ${w.centre})
+       and (${w.schoolCentre} = '' or (s.centre_code = ${w.schoolCentre} and s.school_code = ${w.schoolCode}))
+       and (${w.app} = '' or (a.uid is not null) = (${w.app} = 'yes'))
+       and (${w.like} = '' or lower(s.name) like ${w.like} or lower(s.school_name) like ${w.like}
+            or s.uid like ${w.uidPrefix})
      order by s.name, s.uid
      limit ${limit} offset ${(at - 1) * limit}
   `) as StudentRow[];
 
-  return { rows, total, page: at, pages, cls };
+  return { rows, total, page: at, pages, filter: f };
 }
 
-/** The four classes that sat SET 2026. Anything else is ignored, not queried. */
-const CLASSES = new Set(["IX", "X", "XI", "XII"]);
+/** One row of the Excel download: the screen's row plus what only a sheet needs. */
+export interface StudentExportRow extends StudentRow {
+  centre_name: string;
+  guardian_name: string | null;
+}
+
+/**
+ * Every student matching the filter, for the Excel download — no page, no cap.
+ *
+ * This is the download the list deliberately is not: the office asks for it by
+ * pressing a button, once, not on every load of the tab. Ordered the way a
+ * school report reads: centre, school, class, name. The WHERE is listStudents'
+ * own, line for line, so the sheet holds exactly the students the screen counted.
+ */
+export async function exportStudents(f: StudentFilter): Promise<StudentExportRow[]> {
+  const w = whereArgs(f);
+  return (await sql`
+    select s.uid, s.name, s.class, s.stream, s.school_name, s.medium,
+           s.dob, s.centre_code, s.centre_name, s.school_code,
+           g.guardian_name,
+           coalesce(s.phone, a.phone, g.phone) as phone,
+           (a.uid is not null) as claimed,
+           coalesce(a.must_change, false) as must_change,
+           coalesce(a.locked_until > now(), false) as locked_out,
+           (select string_agg(b.name, ', ' order by b.name)
+              from admin_batch_members m
+              join admin_batches b on b.id = m.batch_id
+             where m.uid = s.uid and m.removed_at is null
+               and b.archived_at is null) as batches
+      from students s
+      left join app_accounts a on a.uid = s.uid
+      left join register_guardians g on g.uid = s.uid
+     where not s.is_demo
+       and (${w.cls} = '' or s.class = ${w.cls})
+       and (${w.district} = '' or left(s.uid, 1) = ${w.district})
+       and (${w.centre} = '' or s.centre_code = ${w.centre})
+       and (${w.schoolCentre} = '' or (s.centre_code = ${w.schoolCentre} and s.school_code = ${w.schoolCode}))
+       and (${w.app} = '' or (a.uid is not null) = (${w.app} = 'yes'))
+       and (${w.like} = '' or lower(s.name) like ${w.like} or lower(s.school_name) like ${w.like}
+            or s.uid like ${w.uidPrefix})
+     order by s.centre_code, s.school_code,
+              array_position(array['IX','X','XI','XII'], s.class), s.name, s.uid
+  `) as StudentExportRow[];
+}
+
+/** The filter as the bound values the three queries above share. */
+function whereArgs(f: StudentFilter) {
+  const [schoolCentre = "", schoolCode = ""] = f.school ? f.school.split("|") : [];
+  const q = f.q.trim().toLowerCase();
+  // % and _ typed by the office are letters, not wildcards.
+  const esc = q.replace(/[\\%_]/g, (c) => "\\" + c);
+  return {
+    cls: f.cls,
+    district: f.district,
+    centre: f.centre,
+    schoolCentre,
+    schoolCode,
+    app: f.app,
+    like: q ? `%${esc}%` : "",
+    uidPrefix: /^\d+$/.test(q) ? `${q}%` : "-",
+  };
+}
 
 /** Which live batches one child is in. Used to keep the roster screens honest. */
 export async function batchesForStudent(uid: string): Promise<{ id: string; name: string }[]> {

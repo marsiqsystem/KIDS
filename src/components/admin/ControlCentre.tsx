@@ -12,9 +12,11 @@ import { resetStudentPassword } from "@/app/admin/actions";
 import type { Staff, StaffListRow, AuditRow } from "@/lib/admin/staff";
 import type { Batch, MemberRow, BatchTeacher } from "@/lib/admin/batches";
 import type { Overview, StudentRow } from "@/lib/admin/students";
+import { studentFilterQuery, type StudentFilter } from "@/lib/admin/student-filter";
+import StudentFilters, { type DistrictOption } from "./StudentFilters";
 
 /** The register as the page loads it: one slice, and where that slice sits. */
-type Register = { rows: StudentRow[]; total: number; page: number; pages: number; cls: string };
+type Register = { rows: StudentRow[]; total: number; page: number; pages: number; filter: StudentFilter };
 import type { LiveClass } from "@/lib/admin/classes";
 import type { Post } from "@/lib/admin/posts";
 import type { DecidedRow, PendingRow } from "@/lib/admin/registrations";
@@ -105,6 +107,7 @@ export default async function ControlCentre({
   award = null,
   dashboard = null,
   hasDesk = false,
+  districts = [],
 }: {
   staff: Staff;
   tab: string;
@@ -116,8 +119,10 @@ export default async function ControlCentre({
   students: StudentRow[];
   /** Every school, for the Students tab's Edit form. */
   schools?: School[];
-  /** The register itself, when nobody is searching. */
+  /** The register, filtered, a page at a time — unless an exact UID was searched. */
   register?: Register | null;
+  /** The Students tab's district picker. */
+  districts?: DistrictOption[];
   events: AuditRow[];
   classes: LiveClass[];
   posts: Post[];
@@ -238,7 +243,7 @@ export default async function ControlCentre({
         ) : null}
         {tab === "students" ? (
           <Page title="Students" line="The register · search to narrow it">
-            <StudentsPanel students={students} register={register} query={query} canReset={isAdmin} schools={schools} />
+            <StudentsPanel students={students} register={register} query={query} canReset={isAdmin} schools={schools} districts={districts} />
           </Page>
         ) : null}
         {tab === "audit" ? (
@@ -524,9 +529,19 @@ function Inbox({ href, icon, title, n: count, hot }: { href: string; icon: React
  * a class filter, and prev/next.
  */
 function StudentsPanel({
-  students, register = null, query, canReset, schools,
-}: { students: StudentRow[]; register?: Register | null; query: string; canReset: boolean; schools: School[] }) {
-  const rows = query ? students : (register?.rows ?? []);
+  students, register = null, query, canReset, schools, districts,
+}: {
+  students: StudentRow[];
+  register?: Register | null;
+  query: string;
+  canReset: boolean;
+  schools: School[];
+  districts: DistrictOption[];
+}) {
+  // An exact nine-digit UID is looked up directly (demo records included);
+  // everything else is the filtered register.
+  const byUid = !register;
+  const rows = byUid ? students : register.rows;
   return (
     <div className="space-y-5">
       {canReset ? (
@@ -534,11 +549,20 @@ function StudentsPanel({
           <AddStudent schools={schools} />
         </div>
       ) : null}
-      {!query && register ? <RegisterBar register={register} /> : null}
-      {query && students.length === 0 ? (
-        <p className="text-sm text-[#B22234]">Nobody on the register matches “{query}”.</p>
+      {register ? (
+        <StudentFilters
+          key={studentFilterQuery(register.filter)}
+          filter={register.filter}
+          total={register.total}
+          schools={schools}
+          districts={districts}
+          exportQuery={studentFilterQuery(register.filter)}
+        />
+      ) : null}
+      {byUid && students.length === 0 ? (
+        <p className="text-sm text-[#B22234]">Nobody on the register has the User ID “{query}”.</p>
       ) : rows.length === 0 ? (
-        <p className={`${CARD} p-5 text-sm text-[#6B5B5D]`}>Nobody on the register yet.</p>
+        <p className={`${CARD} p-5 text-sm text-[#6B5B5D]`}>Nobody on the register matches these filters.</p>
       ) : (
         <div className={`${CARD} overflow-x-auto`}>
           <table className="w-full text-sm">
@@ -594,64 +618,17 @@ function StudentsPanel({
               ))}
             </tbody>
           </table>
-          {query && students.length === 100 ? (
-            <p className="border-t border-[#F2E9DA] px-3 py-2 text-xs text-[#6B5B5D]">
-              Showing the first 100. Narrow the search to see the rest.
-            </p>
-          ) : null}
-          {!query && register && register.pages > 1 ? <Pager register={register} /> : null}
+          {register && register.pages > 1 ? <Pager register={register} /> : null}
         </div>
       )}
     </div>
   );
 }
 
-/** Where this slice sits in the register, and the class filter over it. */
-function RegisterBar({ register }: { register: Register }) {
-  const from = (register.page - 1) * 100 + 1;
-  const to = Math.min(register.page * 100, register.total);
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <p className="text-sm text-[#6B5B5D]">
-        {register.total ? (
-          <>
-            Showing <b>{n(from)}–{n(to)}</b> of {n(register.total)} on the register.
-          </>
-        ) : (
-          "Nobody on the register."
-        )}{" "}
-        Search above for one child; a forgotten app password is cleared here.
-      </p>
-      <div className="flex-1" />
-      <nav className="flex items-center gap-1.5" aria-label="Filter by class">
-        {[
-          { key: "", label: "All" },
-          { key: "IX", label: "IX" },
-          { key: "X", label: "X" },
-          { key: "XI", label: "XI" },
-          { key: "XII", label: "XII" },
-        ].map((c) => (
-          <Link
-            key={c.key || "all"}
-            href={`/admin?tab=students${c.key ? `&sclass=${c.key}` : ""}`}
-            className={`rounded-[8px] border px-2.5 py-1 text-[12.5px] font-semibold ${
-              (register.cls ?? "") === c.key
-                ? "border-[#7B1E2B] bg-[#7B1E2B] text-white"
-                : "border-[#F2E9DA] bg-white text-[#6B5B5D] hover:border-[#7B1E2B]"
-            }`}
-          >
-            {c.label}
-          </Link>
-        ))}
-      </nav>
-    </div>
-  );
-}
-
 /** Prev / next over the register. Pages are links, so Back works. */
 function Pager({ register }: { register: Register }) {
-  const href = (p: number) =>
-    `/admin?tab=students${register.cls ? `&sclass=${register.cls}` : ""}&page=${p}`;
+  const q = studentFilterQuery(register.filter);
+  const href = (p: number) => `/admin?tab=students${q ? `&${q}` : ""}&page=${p}`;
   const btn = "rounded-[8px] border border-[#F2E9DA] px-3 py-1.5 text-[12.5px] font-semibold";
   return (
     <div className="flex items-center gap-3 border-t border-[#F2E9DA] px-3 py-2.5">
@@ -663,7 +640,8 @@ function Pager({ register }: { register: Register }) {
         <span className={`${btn} bg-[#FBF7EF] text-[#A79B9C]`}>Previous</span>
       )}
       <span className="text-[12.5px] text-[#6B5B5D]">
-        Page {n(register.page)} of {n(register.pages)}
+        Page {n(register.page)} of {n(register.pages)} · {n((register.page - 1) * 100 + 1)}–
+        {n(Math.min(register.page * 100, register.total))} of {n(register.total)}
       </span>
       {register.page < register.pages ? (
         <Link href={href(register.page + 1)} className={`${btn} bg-white hover:border-[#7B1E2B]`}>

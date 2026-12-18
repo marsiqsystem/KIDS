@@ -12,15 +12,16 @@
  *                  because a screen that half-works against a changed API is
  *                  worse than a clear "update first".
  *
- * Raise LATEST when a build reaches the stores. Raise MINIMUM only when the
- * API changes in a way old builds cannot survive — and only after that build
- * has been in the stores long enough to be installed.
+ * Umar's ruling, 19 Dec 2026: every new build is compulsory. MINIMUM follows
+ * LATEST, so raising LATEST stops every older phone at the update screen.
+ * Raise it only once the build is live on Play at 100% rollout — a phone
+ * that Play does not yet offer the build to would be locked out.
  */
-export const NATIVE_LATEST = 13;
-export const NATIVE_MINIMUM = 10;
+export const NATIVE_LATEST = 16;
+export const NATIVE_MINIMUM = NATIVE_LATEST;
 
 /** One line on what the newest build changes, shown on the update card. */
-export const NATIVE_NOTES = "A newer KIDS EDU UDAAN is on Google Play. Update to get every fix.";
+export const NATIVE_NOTES = "A new KIDS EDU UDAAN is on Google Play. It fixes the microphone in live classes. Update — you stay signed in.";
 
 export const STORE = {
   android: "https://play.google.com/store/apps/details?id=org.kidskolkata.set",

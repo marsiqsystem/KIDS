@@ -83,6 +83,9 @@ export const WORD = {
   yourPassword: { en: "Your password", bn: "তোমার পাসওয়ার্ড", hi: "तुम्हारा पासवर्ड", ur: "آپ کا پاس ورڈ" },
   sending: { en: "One moment…", bn: "একটু দাঁড়াও…", hi: "एक पल…", ur: "ایک لمحہ…" },
   other: { en: "Other", bn: "অন্য", hi: "अन्य", ur: "دیگر" },
+  // 19 Dec 2026, Claude-written bn/hi/ur: need the native check.
+  checkName: { en: "Check your name", bn: "নামটা দেখে নাও", hi: "अपना नाम देख लो", ur: "اپنا نام دیکھ لیں" },
+  fixName: { en: "Fix my name", bn: "নাম ঠিক করো", hi: "नाम ठीक करो", ur: "نام ٹھیک کریں" },
   oldScreens: { en: "Use the old screens", bn: "পুরোনো পাতা", hi: "पुराने पन्ने", ur: "پرانے صفحات" },
 } satisfies Record<string, Words>;
 

@@ -102,6 +102,9 @@ export default function Guide() {
   const [schoolsFailed, setSchoolsFailed] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [pwFails, setPwFails] = useState(0);
+  // The name a search just missed, shown back big on "Check your name"
+  // (19 Dec 2026). Null when the miss came from a card number instead.
+  const [missedName, setMissedName] = useState<string | null>(null);
   // A form already with the office, or a request waiting: say so, whatever
   // scene the child was on. (An approval signs the phone in by itself.)
   const waiting = door?.state === "waiting" || application?.status === "pending";
@@ -201,6 +204,7 @@ export default function Guide() {
         go("help", { replace: true });
       } else {
         retry.current = () => go("card", { replace: true });
+        setMissedName(null);
         go("err-notfound", { replace: true, sub: groupUid(uid) });
       }
     } catch {
@@ -296,7 +300,12 @@ export default function Guide() {
       set({ misses, purpose: "register" });
       go("class", { replace: true });
     } else {
+      // The first miss is usually spelling (19 Dec 2026: "We couldn't find
+      // you yet" + Try again read as a dead end, though the second miss
+      // already leads to registration). Show the name they typed, big, and
+      // ask them to check it. The voice already says "check your name once more".
       retry.current = () => go("findname", { replace: true });
+      setMissedName(d.name.trim());
       go("err-notfound", { replace: true });
     }
   }
@@ -739,6 +748,27 @@ export default function Guide() {
     case "approved":
       return <Stage {...common} sub={application?.uid ? groupUid(application.uid) : undefined} />;
 
+    case "err-notfound":
+      // A card number nobody has: the number is the sub line, one Try again.
+      if (!missedName)
+        return (
+          <Stage {...common}>
+            <View style={{ flex: 1 }} />
+            <Choices items={[{ key: "retry", label: L(WORD.retry), icon: RefreshCw }]} onPick={() => retry.current()} />
+          </Stage>
+        );
+      return (
+        <Stage {...common} line={L(WORD.checkName)}>
+          <View style={styles.nameCard}>
+            <Text style={styles.nameText} numberOfLines={2} adjustsFontSizeToFit>
+              {missedName}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }} />
+          <Choices items={[{ key: "fix", label: L(WORD.fixName), icon: Keyboard }]} onPick={() => retry.current()} />
+        </Stage>
+      );
+
     case "err-camera":
     case "err-card":
       // A camera that is off, or a card it cannot read: typing the number
@@ -783,6 +813,8 @@ function describe(name: string, f: Found): string {
 }
 
 const styles = StyleSheet.create({
+  nameCard: { marginTop: 12, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.94)" },
+  nameText: { fontFamily: font.bodyBold, fontSize: 32, lineHeight: 40, color: color.ink, textAlign: "center", letterSpacing: 1 },
   welcome: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
   welcomeIcon: { width: 104, height: 104, borderRadius: 26 },
   welcomeName: { fontFamily: font.bodyBold, fontSize: 30, color: color.white, letterSpacing: 1, marginTop: 6, textAlign: "center" },
